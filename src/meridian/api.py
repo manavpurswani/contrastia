@@ -79,7 +79,8 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
     def morning(as_of: str | None = None):
         a = A()
         b = asof(as_of)
-        return {"as_of": as_of, "now": iso(utcnow()), "strip": a.strip(b), "changes": a.changes(b), "ideas": a.ideas(), "sample": a.sample}
+        strip = a.strip(b)
+        return {"as_of": as_of, "now": iso(utcnow()), "strip": strip, "changes": a.changes(b, strip), "ideas": a.ideas(), "sample": a.sample}
 
     @api.get("/api/search")
     def search(q: str = ""):

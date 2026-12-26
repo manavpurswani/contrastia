@@ -30,7 +30,7 @@ export interface BookSummary {
   valuation: { cash: number; equity: number; drawdown: number; costs_paid: number; positions: { subject: string; quantity: number; price: number; price_record: string; price_status: string; value: number; weight: number; return: number | null; sector: string }[] };
 }
 
-const DOT: Record<string, string> = { review_due: "warn", position: "down", alert: "warn", engine_label: "info", engine_feed: "", restated: "info", quarantine: "down" };
+const DOT: Record<string, string> = { review_due: "warn", position: "down", alert: "warn", engine_label: "info", engine_feed: "", restated: "info", quarantine: "down", move: "info", data: "warn", book: "down" };
 
 function ChangeTile({ tile }: { tile: Tile }) {
   const { lang } = useApp();

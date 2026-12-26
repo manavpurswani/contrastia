@@ -153,13 +153,13 @@ class App:
             vault_ok = True
         except VaultError:
             keys, vault_ok = [], False
-        engine = None
+        engine = {"connected": False, "message": "The research engine is not connected. Everything else works without it."}
         if self.engine is not None:
             try:
                 h = self.engine.health()
                 engine = {"connected": True, "name": h.get("name"), "fake": bool(h.get("fake")), "contract": h.get("contract"), "feeds": h.get("feeds", [])}
             except EngineError as e:
-                engine = {"connected": False, "error": str(e)}
+                engine = {"connected": False, "message": f"The research engine did not answer: {e}"}
         providers = []
         q = self.store.quarantined()
         since = iso(utcnow() - timedelta(days=1))
@@ -284,8 +284,24 @@ class App:
                 fired.append({"kind": "alert", "alert_id": a["id"], "text": a["text"], "detail": detail, "record": rec_out(last), "subject": a["subject"], "at": last.known_at})
         return fired
 
-    def changes(self, as_of: str | None = None) -> list[dict]:
+    def changes(self, as_of: str | None = None, strip: list[dict] | None = None) -> list[dict]:
         items = self._alerts(as_of)
+        for t in strip or []:
+            r = t.get("record")
+            if not r:
+                continue
+            if r["status"] in ("suspect", "stale"):
+                why = "failed a sanity check" if r["status"] == "suspect" else f"last value is from {r['period']}"
+                items.append({"kind": "data", "text": f"{t['label']}: {r['status']}", "detail": why + (f" ({r['note']})" if r.get("note") and r["status"] == "suspect" else ""),
+                              "subject": t["subject"], "at": r["period"], "record": r})
+                continue
+            ch, cp = t.get("change"), t.get("change_pct")
+            if t["fmt"] in ("pct", "pct1") and ch and ch["value"] is not None and abs(ch["value"]) >= (0.10 if t["fmt"] == "pct" else 0.5):
+                size = f"{ch['value'] * 100:+.0f} bp" if t["fmt"] == "pct" else f"{ch['value']:+.1f} pp"
+                items.append({"kind": "move", "text": f"{t['label']} moved {size}", "detail": f"to {r['value']:g}% on {r['period']}", "subject": t["subject"], "at": r["period"], "record": ch})
+            elif t["fmt"] not in ("pct", "pct1") and cp and cp["value"] is not None and abs(cp["value"]) >= 0.015:
+                items.append({"kind": "move", "text": f"{t['label']} {'up' if cp['value'] > 0 else 'down'} {abs(cp['value']) * 100:.1f}%",
+                              "detail": f"to {r['value']:,.2f} on {r['period']}", "subject": t["subject"], "at": r["period"], "record": cp})
         today = (as_of or date.today().isoformat())[:10]
         for t in self.journal.due_reviews(today):
             items.append({"kind": "review_due", "text": f"Review due: {t['title']}", "detail": f"horizon {t['body'].get('horizon')}",

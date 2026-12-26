@@ -159,3 +159,15 @@ def test_parallel_requests_share_the_database_safely(client):
     with ThreadPoolExecutor(max_workers=8) as ex:
         codes = list(ex.map(lambda p: client.get(p).status_code, paths))
     assert set(codes) == {200}
+
+
+def test_status_without_engine_is_an_object(tmp_path):
+    a = App(load_settings("sample", tmp_path), fake_engine=False)
+    assert a.status()["engine"]["connected"] is False
+
+
+def test_morning_lists_big_moves_with_their_record(client):
+    m = client.get("/api/morning").json()
+    moves = [c for c in m["changes"] if c["kind"] == "move"]
+    assert moves, "the invented crude oil drop should be listed"
+    assert all(c["record"]["id"] for c in moves)
