@@ -273,3 +273,17 @@ class Store:
         with self._lock:
             self.conn.execute("INSERT OR REPLACE INTO kv VALUES (?,?)", (key, json.dumps(value)))
             self.conn.commit()
+
+    # ---- deletion required by a provider's terms -------------------------
+    def purge_provider(self, provider: str) -> dict:
+        """Delete every record and raw response from one provider (for example when a
+        licence ends and its terms require deletion). This is the only delete path."""
+        with self._lock:
+            n_rec = self.conn.execute("SELECT COUNT(*) FROM records WHERE provider=?", (provider,)).fetchone()[0]
+            paths = [r[0] for r in self.conn.execute("SELECT path FROM raw WHERE provider=?", (provider,))]
+            self.conn.execute("DELETE FROM records WHERE provider=?", (provider,))
+            self.conn.execute("DELETE FROM raw WHERE provider=?", (provider,))
+            self.conn.commit()
+        for p in paths:
+            (self.raw_dir / p).unlink(missing_ok=True)
+        return {"records": n_rec, "raw": len(paths)}

@@ -1,0 +1,142 @@
+"""API safety, provenance coverage, engine read-only contract, export guard."""
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from meridian.api import create_app
+from meridian.app import App
+from meridian.config import load_settings
+from meridian.engine.contract import EngineError, HttpEngine
+from meridian.engine.fake import FakeEngine
+
+
+@pytest.fixture(scope="module")
+def sample_app(tmp_path_factory):
+    d = tmp_path_factory.mktemp("ws")
+    import os
+    os.environ["MERIDIAN_VAULT_KEY_FILE"] = str(d / "vault.key")
+    return App(load_settings("sample", d))
+
+
+@pytest.fixture(scope="module")
+def client(sample_app):
+    return TestClient(create_app(sample_app, 4480), base_url="http://127.0.0.1:4480")
+
+
+W = {"X-Meridian": "1"}
+
+
+def test_host_origin_and_write_header(client):
+    assert client.get("/api/status").status_code == 200
+    assert client.get("/api/status", headers={"host": "evil.example"}).status_code == 421
+    assert client.post("/api/journal", json={"kind": "note", "body": {"text": "x"}}).status_code == 403
+    r = client.post("/api/journal", json={"kind": "note", "body": {"text": "x"}}, headers={**W, "origin": "https://evil.example"})
+    assert r.status_code == 403
+    assert client.post("/api/journal", json={"kind": "note", "body": {"text": "hello"}}, headers=W).status_code == 200
+    assert "frame-ancestors 'none'" in client.get("/api/status").headers["content-security-policy"]
+
+
+def walk_numbers(obj, path=""):
+    """Yield (path, parent) for every number in a payload that is a record value."""
+    if isinstance(obj, dict):
+        if "value" in obj and isinstance(obj["value"], (int, float)) and not isinstance(obj["value"], bool):
+            yield path, obj
+        for k, v in obj.items():
+            if k in ("spark", "inputs", "limits", "costs", "sensitivity", "years", "series", "volume", "matrix", "quotes_raw"):
+                continue
+            yield from walk_numbers(v, f"{path}.{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            yield from walk_numbers(v, f"{path}[{i}]")
+
+
+def test_every_number_has_a_provenance_card(client):
+    payloads = [client.get("/api/morning").json(), client.get("/api/fundamentals/ALDR.S").json(),
+                client.get("/api/security/ALDR.S").json(), client.get("/api/argentina").json()]
+    n = 0
+    for p in payloads:
+        for path, node in walk_numbers(p):
+            if "label_stats" in path or "factors" in path or "checks" in path or "evidence" in path:
+                continue  # engine numbers carry the engine's own record ids
+            assert node.get("id"), f"number without record id at {path}"
+            card = client.get(f"/api/provenance/{node['id']}")
+            assert card.status_code == 200, path
+            n += 1
+    assert n > 50
+
+
+def test_time_travel_hides_later_records(client):
+    now = client.get("/api/fundamentals/ALDR.S").json()
+    then = client.get("/api/fundamentals/ALDR.S?as_of=2025-03-01").json()
+    rev_now = [r for r in now["rows"] if r["field"] == "revenue:12m"][0]["cells"]["2024-12-31"]
+    rev_then = [r for r in then["rows"] if r["field"] == "revenue:12m"][0]["cells"]["2024-12-31"]
+    assert rev_now["value"] != rev_then["value"] and rev_now["versions"] == 2
+    assert client.get("/api/morning?as_of=not-a-date").status_code == 400
+
+
+def test_dcf_endpoint_and_bad_inputs(client):
+    d = client.get("/api/dcf/ALDR.S").json()
+    r = client.post("/api/dcf/ALDR.S", json=d["inputs"], headers=W).json()
+    assert r["per_share"] > 0 and len(r["sensitivity"]["per_share"]) == 5
+    bad = dict(d["inputs"], wacc=0.01)
+    assert client.post("/api/dcf/ALDR.S", json=bad, headers=W).status_code == 400
+
+
+def test_trade_guardrail_returns_409(client):
+    r = client.post("/api/books/personal/trades", json={"subject": "ALDR.S", "side": "buy", "quantity": 5}, headers=W)
+    assert r.status_code == 409 and r.json()["detail"]["rule"] == "thesis"
+
+
+def test_export_asks_before_restricted_and_never_has_keys(sample_app):
+    from meridian.provenance import Record
+    r = Record("X", "close", "2026-01-02", 1.0, "USD", "massive", "t", "req", "2026-01-02T00:00:00Z", "2026-01-02T00:00:00Z")
+    sample_app.store.add_records([r])
+    out = sample_app.export("security", {}, [r.id])
+    assert out["needs_confirmation"] and "massive" in out["restricted_providers"]
+    assert sample_app.export("security", {}, [r.id], confirm=True)["records"][0]["id"] == r.id
+    sample_app.vault.set("FRED_API_KEY", "supersecretvalue")
+    leak = Record("Y", "note", "2026-01-02", 1.0, "", "sample", "t", "req", "2026-01-02T00:00:00Z", "2026-01-02T00:00:00Z", note="supersecretvalue")
+    sample_app.store.add_records([leak])
+    with pytest.raises(ValueError):
+        sample_app.export("x", {}, [leak.id], confirm=True)
+
+
+def test_engine_is_get_only_and_local_only():
+    with pytest.raises(EngineError):
+        HttpEngine("http://example.com:9000")
+    seen = []
+
+    def handler(req):
+        seen.append(req.method)
+        return httpx.Response(200, json={"contract": "1", "name": "x"} if req.url.path.endswith("health") else [])
+    e = HttpEngine("http://127.0.0.1:4484", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    e.health(), e.ideas(), e.evidence(entity="X"), e.ledger(), e.changes()
+    assert set(seen) == {"GET"}
+    public = [m for m in dir(HttpEngine) if not m.startswith("_")]
+    assert not any(w in m for m in public for w in ("post", "put", "write", "set_", "delete", "register", "create", "update", "relabel"))
+    bad = HttpEngine("http://localhost:4484", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"contract": "2"}))))
+    with pytest.raises(EngineError):
+        bad.health()
+
+
+def test_fake_engine_follows_contract():
+    f = FakeEngine()
+    assert f.health()["contract"] == "1"
+    for i in f.ideas():
+        assert i["label"]["value"] in ("confirmed", "neutral", "contradicted", "not_evaluated")
+        assert i["checks"] and all("registered_at" in c and "quality_flags" in c for c in i["checks"])
+        assert "(invented)" in i["name"] and i["subject"].endswith(".S")
+    led = f.ledger()
+    assert all(led[k]["prev_hash"] == led[k - 1]["hash"] for k in range(1, len(led)))
+
+
+def test_label_history_hides_small_samples(sample_app):
+    stats = {s["label"]: s for s in sample_app.ideas()["label_stats"]}
+    assert stats["contradicted"]["too_small"] and stats["contradicted"]["mean_return"] is None
+    assert stats["confirmed"]["mean_return"] is not None
+
+
+def test_terminal_works_without_engine(tmp_path):
+    a = App(load_settings("sample", tmp_path), fake_engine=False)
+    assert a.engine is None and a.ideas()["connected"] is False
+    assert a.changes() is not None and a.strip()
