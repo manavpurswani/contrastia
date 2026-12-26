@@ -65,17 +65,17 @@ export function App() {
           <div className="brand" title="Meridian is a working name">
             <b>Meridian</b><span>{t.workingName}</span>
           </div>
-          <button type="button" className="cmd-trigger" onClick={() => setPalette(true)} aria-label={t.commandHint} aria-keyshortcuts="Meta+K Control+K /">
+          <button type="button" className="cmd-trigger" onClick={() => setPalette(true)} aria-keyshortcuts="Meta+K Control+K /">
             <span aria-hidden="true">›</span>
             <span className="grow">{t.commandHint}</span>
-            <kbd>⌘K</kbd>
+            <kbd aria-hidden="true">⌘K</kbd>
           </button>
           <div className="top-actions">
             <label className="asof" htmlFor="asof-input">
               <span>{t.asOf}</span>
               <input id="asof-input" type="date" value={asOf ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setAsOf(e.target.value || null)} aria-label="As-of date (time travel)" />
             </label>
-            <button type="button" className="iconbtn" onClick={() => setLang(lang === "en" ? "es" : "en")} aria-label={`${t.language}: ${lang === "en" ? "English" : "Español"}`} title="Shift L">
+            <button type="button" className="iconbtn" onClick={() => setLang(lang === "en" ? "es" : "en")} aria-label={`${t.language}: ${lang === "en" ? "EN, English" : "ES, Español"}`} title="Shift L">
               {lang === "en" ? "EN" : "ES"}
             </button>
             <button type="button" className="iconbtn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={`${t.theme}: ${theme}`} title="Shift T">
@@ -89,7 +89,7 @@ export function App() {
           {VIEWS.map((v) => (
             <button key={v.id} type="button" className="tab" aria-current={view === v.id ? "page" : undefined} onClick={() => go(v.id)} aria-keyshortcuts={v.key}>
               <span className="k" aria-hidden="true">{v.key}</span>{t.views[v.id]}
-              {view === v.id ? <motion.span layoutId="tab-mark" className="tab-mark" transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }} /> : null}
+              {view === v.id ? <span className="tab-mark" /> : null}
             </button>
           ))}
         </nav>
@@ -104,11 +104,8 @@ export function App() {
         {status.error ? <div className="banner asof-b" role="alert">{t.serverDown} {status.error.message}</div> : null}
 
         <main id="main" className="content" tabIndex={-1}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={view} initial={{ y: 6 }} animate={{ y: 0 }} exit={{ y: 0 }} transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}>
-              <View status={s} reloadStatus={status.reload} />
-            </motion.div>
-          </AnimatePresence>
+          {/* No transition between views: they switch from the keyboard many times a day. */}
+          <div key={view}><View status={s} reloadStatus={status.reload} /></div>
         </main>
 
         <footer className="footer">

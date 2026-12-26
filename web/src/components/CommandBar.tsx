@@ -1,10 +1,10 @@
 /*
  * Command bar. Structure and keyboard behaviour adapted from "Command Palette" by
  * PrequelUI Animate (MIT), found on 21st.dev (https://21st.dev/@infiniterraetincelle/components/command-palette).
- * Restyled to Meridian's tokens, tweens instead of springs, no backdrop blur, and wired to
+ * Restyled to Meridian's tokens, no backdrop blur, no open animation (it is opened from the
+ * keyboard many times a day), and wired to
  * live ticker search and terminal commands.
  */
-import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api";
 import { useApp } from "../state";
@@ -125,20 +125,11 @@ export function CommandBar() {
   }
 
   return (
-    <AnimatePresence>
+    <>
       {palette ? (
-        <motion.div className="palette-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
+        <div className="palette-wrap">
           <div className="scrim" onClick={() => setPalette(false)} aria-hidden="true" />
-          <motion.div
-            className="palette"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Command bar"
-            initial={{ opacity: 0, scale: 0.98, y: -6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.99, y: -4 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <div className="palette" role="dialog" aria-modal="true" aria-label="Command bar">
             <div className="palette-in">
               <span aria-hidden="true" className="muted">›</span>
               <input
@@ -180,7 +171,7 @@ export function CommandBar() {
                         onMouseMove={() => setActive(i)}
                         onClick={() => choose(c)}
                       >
-                        {on ? <motion.span layoutId="cmd-hl" className="hl" transition={{ duration: 0.12, ease: "easeOut" }} /> : null}
+                        {on ? <span className="hl" /> : null}
                         <span className="l"><b className={c.group === "Tickers" ? "mono" : ""}>{c.label}</b>{c.hint ? <span>{c.hint}</span> : null}</span>
                         {c.keys ? <kbd>{c.keys}</kbd> : null}
                       </button>
@@ -195,9 +186,9 @@ export function CommandBar() {
               <span><kbd>Esc</kbd> close</span>
               <span style={{ marginLeft: "auto" }}>Paper only. Nothing here can place a real order.</span>
             </div>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       ) : null}
-    </AnimatePresence>
+    </>
   );
 }

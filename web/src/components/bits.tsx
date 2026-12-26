@@ -33,17 +33,19 @@ export function Num({ rec, text, signTone = false, className = "", label, showBa
   }
   const shown = text ?? byUnit(lang, rec.value, rec.unit);
   const tn = signTone ? tone(rec.value) : "";
-  const st = t.status[String(rec.status)] ?? rec.status;
+  const st = String(rec.status);
+  const badge = showBadge && st !== "fresh" && st !== "sample" ? (t.status[st] ?? st) : "";
   return (
     <button
       type="button"
       className={`num ${tn} ${className}`}
       aria-expanded={prov === rec.id}
-      aria-label={`${label ? label + ": " : ""}${shown}. ${t.provider} ${rec.provider}, ${st}. ${t.provenance}.`}
       onClick={() => openProv(rec.id)}
     >
+      {label ? <span className="sr-only">{label}: </span> : null}
       <span>{shown}</span>
-      {showBadge ? <Badge status={String(rec.status)} /> : null}
+      {badge ? <Badge status={st} /> : null}
+      <span className="sr-only">. {t.provider}: {rec.provider || "see card"}. {t.provenance}.</span>
     </button>
   );
 }

@@ -342,7 +342,13 @@ class App:
     def search(self, q: str) -> list[dict]:
         q = q.strip().upper()
         if not q:
-            return []
+            out = []
+            for subj in self.store.subjects():
+                if ":" in subj:
+                    continue
+                meta = self.store.kv_get(f"meta:{subj}") or {}
+                out.append({"subject": subj, "name": meta.get("name") or meta.get("title") or subj, "stored": True})
+            return sorted(out, key=lambda x: x["subject"])[:25]
         out: dict[str, dict] = {}
         for subj in self.store.subjects():
             meta = self.store.kv_get(f"meta:{subj}") or {}

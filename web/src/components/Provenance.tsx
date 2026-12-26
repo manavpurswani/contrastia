@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { useGet } from "../api";
 import { byUnit, date } from "../format";
@@ -47,21 +46,12 @@ export function ProvenanceDrawer() {
   };
 
   return (
-    <AnimatePresence>
+    <>
       {prov ? (
         <>
-          <motion.div key="scrim" className="scrim" onClick={() => openProv(null)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} />
-          <motion.aside
-            key="drawer"
-            className="drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="prov-h"
-            initial={{ x: 32, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 24, opacity: 0 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          >
+          {/* Opens instantly: Enter on a number is the most frequent action in the app. */}
+          <div className="scrim" onClick={() => openProv(null)} />
+          <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="prov-h">
             <div className="drawer-h">
               <h2 id="prov-h">{t.provenance}</h2>
               <button ref={closeBtn} className="iconbtn" type="button" onClick={() => openProv(null)} aria-label={t.close}>
@@ -159,9 +149,9 @@ export function ProvenanceDrawer() {
                 </>
               ) : null}
             </div>
-          </motion.aside>
+          </aside>
         </>
       ) : null}
-    </AnimatePresence>
+    </>
   );
 }

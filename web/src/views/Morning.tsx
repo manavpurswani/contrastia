@@ -134,7 +134,7 @@ export function Morning(_: ViewProps) {
               <div className="panel-b" style={{ paddingBottom: 4 }}>
                 <div className="small muted">{b.name}</div>
                 <div style={{ display: "flex", gap: 14, alignItems: "baseline", flexWrap: "wrap" }}>
-                  <button type="button" className="num" style={{ fontSize: 18 }} onClick={() => go("portfolio")} aria-label={`${t.equity} ${num(lang, v.equity, 0)} ${b.currency}. Open the book to see every trade and price behind it.`}>
+                  <button type="button" className="numlink mono" style={{ fontSize: 18 }} onClick={() => go("portfolio")} aria-label={`${t.equity} ${num(lang, v.equity, 0)} ${b.currency}. Open the book to see every trade and price behind it.`} title="Built from the book's trades and the prices below. Open the book for the detail.">
                     {num(lang, v.equity, 0)} <span className="small muted">{b.currency}</span>
                   </button>
                   <span className={`mono small ${tone(total)}`}>{pct(lang, total, 2, true)} since start</span>

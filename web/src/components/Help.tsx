@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef } from "react";
 import { useApp } from "../state";
 
@@ -30,19 +29,21 @@ const KEYS_ES: [string, string][] = [
 export function Help() {
   const { help, setHelp, lang, t } = useApp();
   const btn = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (help) window.setTimeout(() => btn.current?.focus(), 0); }, [help]);
+  useEffect(() => {
+    if (!help) return;
+    const back = document.activeElement as HTMLElement | null;
+    window.setTimeout(() => btn.current?.focus(), 0);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setHelp(false); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => { window.removeEventListener("keydown", onKey, true); back?.focus?.(); };
+  }, [help, setHelp]);
   const keys = lang === "es" ? KEYS_ES : KEYS_EN;
   return (
-    <AnimatePresence>
+    <>
       {help ? (
         <>
-          <motion.div className="scrim" style={{ zIndex: 50 }} onClick={() => setHelp(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} />
-          <motion.div
-            className="modal" role="dialog" aria-modal="true" aria-labelledby="help-h"
-            initial={{ opacity: 0, y: -6, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%" }} exit={{ opacity: 0, y: -4, x: "-50%" }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelp(false); } }}
-          >
+          <div className="scrim" style={{ zIndex: 50 }} onClick={() => setHelp(false)} />
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="help-h">
             <div className="drawer-h">
               <h2 id="help-h">{t.help}</h2>
               <button ref={btn} className="iconbtn" type="button" onClick={() => setHelp(false)}>{t.close} <kbd>Esc</kbd></button>
@@ -55,9 +56,9 @@ export function Help() {
                 ? "Comandos: un ticker (AAPL), dcf GGAL, chart YPF, buy 10 MSFT, sell 5 AAPL, note texto, thesis. Las operaciones son de práctica y piden confirmación."
                 : "Commands: a ticker (AAPL), dcf GGAL, chart YPF, buy 10 MSFT, sell 5 AAPL, note some text, thesis. Trades are paper and ask before saving."}
             </p>
-          </motion.div>
+          </div>
         </>
       ) : null}
-    </AnimatePresence>
+    </>
   );
 }

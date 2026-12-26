@@ -28,6 +28,25 @@ function ratioText(lang: "en" | "es", name: string, r: Rec): string {
   return pct(lang, r.value, 1);
 }
 
+/** No ticker yet: say how to pick one and list what is already stored. */
+function Pick() {
+  const { t, go } = useApp();
+  const stored = useGet<{ subject: string; name: string }[]>("/api/search?q=");
+  return (
+    <Panel title={t.views.security} note="Press any letter to search, or / to open the command bar.">
+      {stored.data?.length ? (
+        <ul className="list">
+          {stored.data.map((s) => (
+            <li key={s.subject}><button type="button" className="row-btn" style={{ gridTemplateColumns: "auto 1fr" }} onClick={() => go("security", s.subject)}>
+              <span className="mono">{s.subject}</span><span className="t">{s.name}</span>
+            </button></li>
+          ))}
+        </ul>
+      ) : <div className="empty">No company stored yet. Type a ticker to fetch one.</div>}
+    </Panel>
+  );
+}
+
 export function Security({ status }: ViewProps) {
   const { ticker, asOf, lang, go, t, say, setTrade, setNoteSeed } = useApp();
   const tk = ticker ?? "";
@@ -48,9 +67,7 @@ export function Security({ status }: ViewProps) {
   const suspects = pts.filter((p) => p.status === "suspect").map((p) => p.period);
   const idea = ideas.data?.ideas.find((i) => i.subject === tk);
 
-  if (!tk) {
-    return <Panel title={t.views.security}><div className="empty">Type a ticker: press any letter, or <kbd>/</kbd>.</div></Panel>;
-  }
+  if (!tk) return <Pick />;
 
   const fetchNow = async () => {
     setFetching(true);
@@ -78,7 +95,7 @@ export function Security({ status }: ViewProps) {
           {s?.meta.sector ? <span className="chip">{s.meta.sector}</span> : null}
           {s?.meta.country ? <span className="chip">{s.meta.country}</span> : null}
           <span style={{ flex: 1 }} />
-          <span className="hide-narrow" style={{ display: "flex", gap: 6 }}>
+          <span className="hide-narrow sec-actions">
             <button className="btn sm" type="button" onClick={() => go("valuation", tk)}>Valuation <kbd>3</kbd></button>
             <button className="btn sm" type="button" onClick={() => { setTrade({ subject: tk, side: "buy", quantity: 0 }); go("portfolio"); }}>Paper trade</button>
             <button className="btn sm" type="button" onClick={() => { setNoteSeed({ kind: "note", subject: tk }); go("journal"); }}>Note</button>
