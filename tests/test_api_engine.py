@@ -8,6 +8,7 @@ from meridian.app import App
 from meridian.config import load_settings
 from meridian.engine.contract import EngineError, HttpEngine
 from meridian.engine.fake import FakeEngine
+from meridian.engine.verify import verify_chain
 
 
 @pytest.fixture(scope="module")
@@ -127,13 +128,21 @@ def test_fake_engine_follows_contract():
         assert i["checks"] and all("registered_at" in c and "quality_flags" in c for c in i["checks"])
         assert "(invented)" in i["name"] and i["subject"].endswith(".S")
     led = f.ledger()
-    assert all(led[k]["prev_hash"] == led[k - 1]["hash"] for k in range(1, len(led)))
+    assert verify_chain(led) == []
+    for i in f.ideas():
+        ref = i["label"]["ledger_ref"]
+        e = [x for x in led if x["book_id"] == ref["book_id"] and x["seq"] == ref["seq"]][0]
+        assert e["body"]["idea_id"] == i["idea_id"]
+    tampered = [dict(x) for x in led]
+    tampered[0] = dict(tampered[0], body=dict(tampered[0]["body"], label="confirmed" if tampered[0]["body"]["label"] != "confirmed" else "neutral"))
+    assert verify_chain(tampered)
 
 
 def test_label_history_hides_small_samples(sample_app):
     stats = {s["label"]: s for s in sample_app.ideas()["label_stats"]}
     assert stats["contradicted"]["too_small"] and stats["contradicted"]["mean_return"] is None
     assert stats["confirmed"]["mean_return"] is not None
+    assert sample_app.ideas()["ledger"]["problems"] == []
 
 
 def test_terminal_works_without_engine(tmp_path):

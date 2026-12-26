@@ -7,16 +7,16 @@ every payload carries "fake": true. It follows the same contract as the real eng
 from __future__ import annotations
 
 import hashlib
-import json
 from datetime import UTC, datetime, timedelta
 
 from .contract import CONTRACT_VERSION
+from .verify import GENESIS_PREV, entry_hash
 
 _NOW = datetime(2026, 12, 24, 21, 0, tzinfo=UTC)
 
 
 def _t(days: float) -> str:
-    return (_NOW - timedelta(days=days)).isoformat().replace("+00:00", "Z")
+    return (_NOW - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 _RULE_TEXT = {
@@ -43,7 +43,7 @@ IDEAS = [
                     {"name": "12-1 month momentum", "value": 0.18, "weight": 0.35},
                     {"name": "accruals quality", "value": 0.13, "weight": 0.25}],
         "label": {"value": "confirmed", "reason": "Vessel arrivals 22% above the 2-year median for the window.",
-                  "rule_id": "R-port-7", "rule_version": 3, "registered_at": _t(200), "labelled_at": _t(18), "ledger_entry_id": "L-0007"},
+                  "rule_id": "R-port-7", "rule_version": 3, "registered_at": _t(200), "labelled_at": _t(18), "ledger_ref": {"book_id": "personal", "seq": 1}},
         "checks": [_check("C-1", "R-port-7", 3, 61, 50, 0.15, "14 days", "confirmed", [], "S-881", 200)],
     },
     {
@@ -53,7 +53,7 @@ IDEAS = [
                     {"name": "estimate revisions", "value": None, "weight": 0.0, "note": "no estimates source"},
                     {"name": "12-1 month momentum", "value": 0.26, "weight": 0.5}],
         "label": {"value": "not_evaluated", "reason": "Example Field departures feed has a 9-day gap inside the window; the check is not run on partial data.",
-                  "rule_id": "R-field-2", "rule_version": 1, "registered_at": _t(150), "labelled_at": _t(11), "ledger_entry_id": "L-0009"},
+                  "rule_id": "R-field-2", "rule_version": 1, "registered_at": _t(150), "labelled_at": _t(11), "ledger_ref": {"book_id": "personal", "seq": 2}},
         "checks": [_check("C-2", "R-field-2", 1, None, 140, 0.10, "30 days", "not_evaluated", ["gap: 9 days", "receiver outage reported"], "S-902", 150)],
     },
     {
@@ -61,7 +61,7 @@ IDEAS = [
         "created_at": _t(6), "base_score": 0.48,
         "factors": [{"name": "quality (gross profitability)", "value": 0.33, "weight": 0.6}, {"name": "low volatility", "value": 0.15, "weight": 0.4}],
         "label": {"value": "contradicted", "reason": "5 fire detections within 25 km in 7 days (threshold 3).",
-                  "rule_id": "R-fire-1", "rule_version": 2, "registered_at": _t(90), "labelled_at": _t(5), "ledger_entry_id": "L-0011"},
+                  "rule_id": "R-fire-1", "rule_version": 2, "registered_at": _t(90), "labelled_at": _t(5), "ledger_ref": {"book_id": "test", "seq": 1}},
         "checks": [_check("C-3", "R-fire-1", 2, 5, 0.4, 3, "7 days", "contradicted", ["cloud cover 40% on 2 days"], "S-915", 90)],
     },
     {
@@ -69,7 +69,7 @@ IDEAS = [
         "created_at": _t(2), "base_score": 0.51,
         "factors": [{"name": "12-1 month momentum", "value": 0.38, "weight": 0.7}, {"name": "value", "value": 0.13, "weight": 0.3}],
         "label": {"value": "neutral", "reason": "Arrivals within ±15% of the median (+4%).",
-                  "rule_id": "R-port-7", "rule_version": 3, "registered_at": _t(200), "labelled_at": _t(1), "ledger_entry_id": "L-0012"},
+                  "rule_id": "R-port-7", "rule_version": 3, "registered_at": _t(200), "labelled_at": _t(1), "ledger_ref": {"book_id": "personal", "seq": 3}},
         "checks": [_check("C-4", "R-port-7", 3, 52, 50, 0.15, "14 days", "neutral", [], "S-930", 200)],
     },
 ]
@@ -106,15 +106,19 @@ FEEDS = [
 
 
 def _ledger():
-    prev = "genesis"
-    out = []
-    for idea in IDEAS:
+    """Entries in attest-engine's own export shape, chained per book with its hash formula."""
+    out, heads = [], {}
+    for idea in sorted(IDEAS, key=lambda i: i["label"]["labelled_at"]):
         lab = idea["label"]
-        entry = {"entry_id": lab["ledger_entry_id"], "at": lab["labelled_at"], "idea_id": idea["idea_id"], "kind": "label",
-                 "label": lab["value"], "rule_id": lab["rule_id"], "rule_version": lab["rule_version"]}
-        h = hashlib.sha256((prev + json.dumps(entry, sort_keys=True)).encode()).hexdigest()
-        out.append({**entry, "prev_hash": prev, "hash": h})
-        prev = h
+        book = idea["book"]
+        seq, prev = heads.get(book, (0, GENESIS_PREV))
+        body = {"idea_id": idea["idea_id"], "label": lab["value"], "rule_id": lab["rule_id"],
+                "rule_version": lab["rule_version"], "reason": lab["reason"], "read_mode": "observed",
+                "decision_time": idea["created_at"], "snapshot_id": idea["checks"][0]["evidence_snapshot_id"], "fake": True}
+        e = {"book_id": book, "seq": seq + 1, "kind": "label", "recorded_at": lab["labelled_at"], "body": body, "prev_hash": prev}
+        e["entry_hash"] = entry_hash(e)
+        heads[book] = (seq + 1, e["entry_hash"])
+        out.append(e)
     return out
 
 
@@ -131,7 +135,7 @@ class FakeEngine:
     def idea(self, idea_id):
         for i in IDEAS:
             if i["idea_id"] == idea_id:
-                return dict(i, fake=True, history=[e for e in _ledger() if e["idea_id"] == idea_id])
+                return dict(i, fake=True, history=[e for e in _ledger() if e["body"]["idea_id"] == idea_id])
         return None
 
     def label_history(self, book=None):
@@ -160,7 +164,7 @@ class FakeEngine:
         return None
 
     def ledger(self, since=None):
-        return [e for e in _ledger() if not since or e["at"] >= since]
+        return [e for e in _ledger() if not since or e["recorded_at"] >= since]
 
     def changes(self, since=None):
         out = []

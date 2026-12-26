@@ -14,6 +14,7 @@ from .connectors.ar import BcraConnector, BluelyticsConnector, DatosGobArConnect
 from .connectors.base import Connector
 from .connectors.us import AlphaVantageConnector, FredConnector, MassiveConnector, SecConnector
 from .engine.contract import MIN_SAMPLE, EngineError, connect
+from .engine.verify import verify_chain
 from .journal import Journal
 from .paper import Books
 from .provenance import Record, Status, age_status, derived, iso, parse_iso, utcnow
@@ -329,8 +330,13 @@ class App:
                 for k in ("mean_return", "ci_low", "ci_high", "benchmark_mean"):
                     s[k] = None
                 s["too_small"] = True
+        try:
+            entries = self.engine.ledger()
+            ledger = {"entries": len(entries), "problems": verify_chain(entries), "checked_here": True}
+        except EngineError as e:
+            ledger = {"entries": 0, "problems": [str(e)], "checked_here": False}
         return {"connected": True, "fake": any(i.get("fake") for i in ideas), "ideas": ideas, "label_stats": stats,
-                "min_sample": MIN_SAMPLE, "health": self.engine.health()}
+                "min_sample": MIN_SAMPLE, "health": self.engine.health(), "ledger": ledger}
 
     # ---- security ------------------------------------------------------
     def search(self, q: str) -> list[dict]:

@@ -69,6 +69,8 @@
   terms: >-
     Free, no sign-up. Data published under CC BY 4.0: cite Bluelytics. The blue value is the
     median of several public quote sites, so it is an estimate of an informal market.
+    Weekends and holidays repeat the last value (seen 2026-12-26: a 2026-12-25 row equal to
+    2026-12-24), so a flat line over a holiday is not a quiet market.
   redistribution: attribution
   limits: {per_minute: 10}
   max_age_hours: 30
@@ -202,5 +204,16 @@
   state: enabled
   checked: 2026-12-26
   terms: Invented numbers for trying the terminal. They describe no real company or market.
+  redistribution: public-domain
+  max_age_hours: 100000
+
+- id: sample2
+  name: Invented second source (sample workspace)
+  route: Generated on this machine
+  covers: [sample workspace only, a second price source that disagrees on purpose]
+  key: null
+  state: enabled
+  checked: 2026-12-26
+  terms: Invented numbers for showing what a disagreement between two sources looks like.
   redistribution: public-domain
   max_age_hours: 100000
