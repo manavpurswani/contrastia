@@ -612,7 +612,8 @@ class App:
             d["provider_info"] = None
         d["versions"] = [v.to_dict() for v in self.store.versions(r.subject, r.field, r.period)] if r.provider != "derived" else []
         d["inputs_detail"] = [x.to_dict() for x in (self.record(i) for i in r.inputs) if x]
-        d["raw"] = self.store.raw_info(r.raw_ref) if r.raw_ref else None
+        raw = self.store.raw_info(r.raw_ref) if r.raw_ref else None
+        d["raw"] = {k: raw[k] for k in ("hash", "size", "retrieved_at")} if raw else None  # no local file paths
         if r.formula:
             d["formula_text"] = R.FORMULAS.get(r.formula) or {
                 "change@1": "latest - previous observation", "change_pct@1": "latest / previous - 1",

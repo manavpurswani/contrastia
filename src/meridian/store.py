@@ -51,6 +51,48 @@ def as_of_bound(as_of: str | None) -> str | None:
     return as_of
 
 
+class _Rows:
+    """Rows fetched while holding the lock, so no cursor is shared between threads."""
+
+    def __init__(self, cur: sqlite3.Cursor):
+        self._rows = cur.fetchall() if cur.description else []
+        self.lastrowid = cur.lastrowid
+        self.rowcount = cur.rowcount
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class LockedConn:
+    """One SQLite connection shared by the API's worker threads, one statement at a time."""
+
+    def __init__(self, conn: sqlite3.Connection, lock: threading.RLock):
+        self._c = conn
+        self._lock = lock
+
+    def execute(self, sql: str, params=()) -> _Rows:
+        with self._lock:
+            return _Rows(self._c.execute(sql, params))
+
+    def executescript(self, sql: str) -> None:
+        with self._lock:
+            self._c.executescript(sql)
+
+    def commit(self) -> None:
+        with self._lock:
+            self._c.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            self._c.close()
+
+
 class Store:
     def __init__(self, db_path: Path, raw_dir: Path):
         self.db_path = Path(db_path)
@@ -58,8 +100,9 @@ class Store:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.raw_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
+        raw = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        raw.row_factory = sqlite3.Row
+        self.conn = LockedConn(raw, self._lock)
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
         self.conn.commit()

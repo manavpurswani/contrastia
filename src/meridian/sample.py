@@ -206,10 +206,11 @@ def seed(app) -> dict:
     for bid, name in (("personal", "Personal paper book (sample)"), ("test", "Test book (sample)")):
         if not books.get(bid):
             books.create(bid, {"name": name, "benchmark": "SAMPLE:US_INDEX", "sectors": sectors, "countries": countries,
-                               "limits": {"max_input_age_days": 100000, "cooling_off_hours": 24}})
+                               "limits": {"max_input_age_days": 100000, "cooling_off_hours": 24}}, created_at="2026-06-01T12:00:00Z")
     books.write_golive("personal", "Paper trading continues until all of these hold:\n"
                        "1. At least 30 closed paper trades.\n2. Confirmed ideas beat unconfirmed ones after costs over those trades.\n"
-                       "3. The book never passed its 15% drawdown limit.\n4. No trade was logged on stale or suspect data.")
+                       "3. The book never passed its 15% drawdown limit.\n4. No trade was logged on stale or suspect data.",
+                       written=date(2026, 6, 1))
 
     def at(s):
         return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(UTC)

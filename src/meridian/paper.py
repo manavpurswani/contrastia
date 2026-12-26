@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -72,7 +71,7 @@ class Check:
 class Books:
     def __init__(self, store: Store, journal: Journal, books_dir: Path, engine=None):
         self.store = store
-        self.conn: sqlite3.Connection = store.conn
+        self.conn = store.conn
         self.journal = journal
         self.dir = Path(books_dir)
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -81,7 +80,7 @@ class Books:
         self.conn.commit()
 
     # ---- books and mandates -------------------------------------------
-    def create(self, book_id: str, mandate: dict | None = None) -> dict:
+    def create(self, book_id: str, mandate: dict | None = None, created_at: str | None = None) -> dict:
         if not book_id.replace("-", "").isalnum():
             raise ValueError("book id: letters, digits and dashes only")
         if self.conn.execute("SELECT 1 FROM books WHERE id=?", (book_id,)).fetchone():
@@ -96,7 +95,7 @@ class Books:
         d.mkdir(parents=True, exist_ok=True)
         (d / "mandate.yaml").write_text(yaml.safe_dump(m, sort_keys=False, allow_unicode=True))
         self.conn.execute(
-            "INSERT INTO books VALUES (?,?,?,?,?)", (book_id, m["name"], iso(utcnow()), float(m["starting_notional"]), m["currency"])
+            "INSERT INTO books VALUES (?,?,?,?,?)", (book_id, m["name"], created_at or iso(utcnow()), float(m["starting_notional"]), m["currency"])
         )
         self.conn.commit()
         self.mandate(book_id)  # logs the first version
@@ -145,20 +144,20 @@ class Books:
             "intact": (not lock) or lock["hash"] == h,
         }
 
-    def write_golive(self, book_id: str, text: str) -> dict:
+    def write_golive(self, book_id: str, text: str, written: date | None = None) -> dict:
         if self.conn.execute("SELECT 1 FROM golive_lock WHERE book=?", (book_id,)).fetchone():
             raise GuardrailError("golive_locked", "The go-live criteria were locked when paper trading began and cannot be edited.")
         if not text.strip():
             raise ValueError("empty criteria")
-        dated = text if text.lstrip().startswith("Written ") else f"Written {date.today().isoformat()}\n\n{text.strip()}\n"
+        dated = text if text.lstrip().startswith("Written ") else f"Written {(written or date.today()).isoformat()}\n\n{text.strip()}\n"
         self.golive_path(book_id).write_text(dated)
         return self.golive(book_id)
 
-    def _lock_golive(self, book_id: str) -> None:
+    def _lock_golive(self, book_id: str, now=None) -> None:
         p = self.golive_path(book_id)
         text = p.read_text() if p.exists() else ""
         h = hashlib.sha256(text.encode()).hexdigest()
-        self.conn.execute("INSERT OR IGNORE INTO golive_lock VALUES (?,?,?)", (book_id, iso(utcnow()), h))
+        self.conn.execute("INSERT OR IGNORE INTO golive_lock VALUES (?,?,?)", (book_id, iso(now or utcnow()), h))
 
     # ---- trades -------------------------------------------------------
     def trades(self, book_id: str) -> list[dict]:
@@ -265,7 +264,7 @@ class Books:
             "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (tid, book_id, created, subject.upper(), side, float(quantity), thesis_id, "next close", "pending", None, snapshot),
         )
-        self._lock_golive(book_id)
+        self._lock_golive(book_id, now)
         self.conn.commit()
         self.process_fills(book_id)
         return dict(self.conn.execute("SELECT * FROM trades WHERE id=?", (tid,)).fetchone())

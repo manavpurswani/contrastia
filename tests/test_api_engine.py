@@ -149,3 +149,13 @@ def test_terminal_works_without_engine(tmp_path):
     a = App(load_settings("sample", tmp_path), fake_engine=False)
     assert a.engine is None and a.ideas()["connected"] is False
     assert a.changes() is not None and a.strip()
+
+
+def test_parallel_requests_share_the_database_safely(client):
+    """The browser loads several panels at once; worker threads must not trip over one connection."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    paths = ["/api/morning", "/api/books", "/api/books/personal", "/api/security/ALDR.S", "/api/argentina", "/api/journal"] * 4
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        codes = list(ex.map(lambda p: client.get(p).status_code, paths))
+    assert set(codes) == {200}
