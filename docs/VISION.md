@@ -68,7 +68,7 @@ Paper trades record security, direction, size, entry rule and the idea it came f
 **Go-live criteria**: a dated written list (minimum paper trades, confirmed ideas beating unconfirmed after costs, max drawdown not exceeded, clean data-quality record) that cannot be edited after paper trading begins. No date or personal milestone is a criterion.
 
 ## 12. Licensing, data terms and legal posture
-Public repository. Do not choose the license until the official OpenBB LICENSE file is read: if AGPL, release under a compatible license (personal use creates no obligation; hosting a service for others requires releasing its source). Provider register for terms. No Bloomberg/OpenBB names in the title. Public sources only: no import path for tips, leaked documents or paid data of unclear origin. No brokerage connection until the go-live criteria are met; whether an Argentine resident can open and fund a foreign brokerage account is not researched.
+Public repository under Apache-2.0 (chosen 2026-12-26 after reading OpenBB's LICENSE, which is Apache-2.0 since 2026-09-29). OpenBB is used only as PyPI packages; extensions still published as AGPL-3.0 are not used. Provider register for terms. No Bloomberg/OpenBB names in the title. Public sources only: no import path for tips, leaked documents or paid data of unclear origin. No brokerage connection until the go-live criteria are met; whether an Argentine resident can open and fund a foreign brokerage account is not researched.
 
 ## 13. Performance, reliability, security
 Local-first so common actions never wait on the network: cached values appear at once and refresh in place with a visible state; heavy jobs run in the background with progress. Providers fail, throttle and change formats: degrade to labelled cache; a scheduled job refreshes the most-used data within limits; each connector is isolated and a connector returning odd shapes is quarantined and reported; scheduled local backups with a tested restore; offline use for everything stored. Security: encrypted key vault; no inbound network ports by default (local server binds to the machine); pinned dependencies reviewed before merging; exports checked for keys and personal details; assistant has read access to store and journal only, never the vault. Hardware needs are measured when the system exists.
@@ -77,7 +77,6 @@ Local-first so common actions never wait on the network: cached values appear at
 No brokerage connection, order routing or automated trading; no claim to match a Bloomberg Terminal's breadth, news wire or messaging network; no tick-level data or paid real-time exchange feeds; no social or sentiment feeds as signals; no hosted service for others unless the license question is resolved; no mobile app beyond the read-only view; no treasury or bank features.
 
 ## 15. Open questions
-- OpenBB's real license and what follows for this repo's license.
 - Which free providers cover fundamentals and estimates for US and Argentine stocks, and under what terms.
 - Whether the Workspace-style interface can be built on or must be written separately.
 - Argentine instruments, parallel exchange rate and inflation-adjusted returns.
@@ -95,6 +94,6 @@ No brokerage connection, order routing or automated trading; no claim to match a
 8. A reader who has never seen it can learn from the README and in-app help what it does and does not claim.
 
 ## Sources
-- https://github.com/OpenBB-finance/OpenBB (official; license file not yet read). Do not use `openbq-org/OpenBB`, an unofficial copy.
+- https://github.com/OpenBB-finance/OpenBB, which now redirects to https://github.com/openbq-org/OpenBB, the official home since OpenBB handed stewardship to the non-profit OpenBQ (openbb.co, 2026-10-01). Licence read 2026-12-26: Apache-2.0 since 2026-09-29.
 - https://github.com/stefan-jansen/machine-learning-for-trading
 - https://github.com/bilawalsidhu/gods-eye-view

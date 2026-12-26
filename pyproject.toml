@@ -1,0 +1,48 @@
+[project]
+name = "meridian"
+version = "0.1.0"
+description = "A local market research terminal on the Open Data Platform: provenance on every number, paper trading only."
+license = "Apache-2.0"
+readme = "README.md"
+authors = [
+    { name = "manu0211", email = "191698044+manavpurswani@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=51.0.1",
+    "fastapi>=0.168.5",
+    "httpx>=0.29.0",
+    "openbb-core>=2.0.1",
+    "openbb-fred>=2.0.0",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.5",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[project.scripts]
+meridian = "meridian.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101", "S311", "E501", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

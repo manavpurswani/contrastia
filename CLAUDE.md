@@ -11,7 +11,7 @@ A local-first market research workspace built on OpenBB's Open Data Platform (OD
 3. **The terminal never writes labels or rules.** The idea, label and evidence panels are read-only views of the research engine.
 4. **Research, not advice.** Every screen showing an idea, label or valuation carries a short notice.
 5. **Local first.** Data, journal and keys stay on the machine. API keys go in an encrypted local vault, never in logs, exports, commits or chat. If a key appears in chat, a commit or a log, tell the user to revoke it immediately before anything else.
-6. **No licensing guesses.** OpenBB's materials conflict on its license (one page says AGPL, another says a move to permissive). Do not choose this repo's license, and do not copy OpenBB code, until the LICENSE file in the official `OpenBB-finance/OpenBB` repo has been read. Never use code from `openbq-org/OpenBB` (unofficial copy).
+6. **No licensing guesses.** Verified 2026-12-26: OpenBB's LICENSE reads "All files in this repository are licensed under the Apache License, Version 2.0" (since the V5 release, PR #7489, 2026-09-29; it was AGPL-3.0 from 2024-05-14). `github.com/OpenBB-finance/OpenBB` now redirects to `github.com/openbq-org/OpenBB`; openbb.co's post "OpenBB belongs to everyone" (2026-08-25, edited 2026-10-01) names OpenBQ, a non-profit led from BrightQuery, as the steward at github.com/openbq-org, so that org is the official home now, not an unofficial copy. Still: install OpenBB only as PyPI packages and check each package's licence on PyPI (some extensions, e.g. openbb-yfinance, openbb-polygon, openbb-fmp, are still AGPL-3.0-only); copy no OpenBB code without re-reading the licence of that exact file's repo. This repo is Apache-2.0 (owner's choice, 2026-12-26).
 7. **Provider terms.** Every provider has a register entry with its terms; fetched data stays local and never ships in the repo; warn before any export that could redistribute it.
 8. **Trademarks.** Do not use the Bloomberg or OpenBB names in the app title or logo; describe it as built on the Open Data Platform.
 9. **Do not invent data or facts.** Mark anything unverified.
@@ -29,11 +29,11 @@ A local-first market research workspace built on OpenBB's Open Data Platform (OD
 - **Perception lab** (`parallax-lab`): never talks to the terminal directly; its data reaches the evidence map only through the engine's store.
 - Both read market data through the same OpenBB layer but keep separate caches.
 
-## Proposed build order (owner has not approved this yet)
+## Build order (approved by the owner 2026-12-26)
 Start with the data layer and provenance records, then security page and chart panel, then fundamentals, DCF and portfolio analytics, then command bar and layouts, then the journal and paper portfolio. Evidence and idea panels come last and only once the engine's read interface exists.
 
 ## Unverified or open
-- OpenBB's real license (see rule 6). The OpenBB product page also mentions a Workspace-style interface; whether that front end can be built on or must be rewritten is unknown.
-- Which free providers give enough fundamentals and estimates for US and Argentine stocks, and their terms.
+- The OpenBB product page also mentions a Workspace-style interface; whether that front end can be built on or must be rewritten is unknown.
+- Providers and their terms: see `src/meridian/providers.yaml` (the register). No free provider allows storing analyst estimates.
 - How to treat Argentine instruments, the official and parallel exchange rates and inflation-adjusted returns.
-- Owner's computer and operating system (not known yet).
+- Form: a local web app (Python 3.12 backend on 127.0.0.1, React front end). Desktop wrapper optional later.

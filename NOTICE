@@ -1,0 +1,14 @@
+Meridian (working name) - a local market research terminal
+Copyright 2026 manu0211
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It uses, as installed Python packages and without copying their code:
+- OpenBB Open Data Platform packages (openbb-core, openbb-fred), Copyright (c) 2021-2026
+  OpenBB Inc., Apache License 2.0.
+
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve
+Bank of St. Louis.
+
+Market data fetched by this software belongs to its providers and stays on the machine
+that fetched it. See src/meridian/providers.yaml for each provider's terms.

@@ -1,0 +1,173 @@
+"""Store, provenance and connectors, with invented payloads shaped like each provider's."""
+import json
+
+import httpx
+import pytest
+
+from meridian.connectors.ar import BcraConnector, BluelyticsConnector, DatosGobArConnector, DolarApiConnector
+from meridian.connectors.us import AlphaVantageConnector, FredConnector, MassiveConnector, SecConnector
+from meridian.provenance import Record, Status, derived, redact
+from meridian.vault import Vault
+
+
+def rec(value, period="2026-01-02", known="2026-01-02T00:00:00Z", provider="fred", status=Status.FRESH):
+    return Record("FRED:TEST", "value", period, value, "Percent", provider, "test", "GET x?api_key=SECRET1", known, known, status)
+
+
+def test_redaction_and_ids():
+    r = rec(1.0)
+    assert "SECRET1" not in r.request and "REDACTED" in r.request
+    assert r.id == rec(1.0).id and r.id != rec(2.0).id
+    assert "abc" not in redact("https://x/y?series=1&apiKey=abc&apikey=def")
+
+
+def test_store_confirms_restates_and_time_travels(store):
+    store.add_records([rec(1.0, known="2026-01-02T00:00:00Z")])
+    c = store.add_records([rec(1.0, known="2026-01-03T00:00:00Z")])
+    assert c["confirmed"] == 1 and store.count() == 1
+    c = store.add_records([rec(1.5, known="2026-01-05T00:00:00Z")])
+    assert c["restated"] == 1
+    assert store.latest("FRED:TEST").value == 1.5
+    assert store.latest("FRED:TEST").status == Status.RESTATED
+    assert store.latest("FRED:TEST", as_of="2026-01-04").value == 1.0
+    assert store.latest("FRED:TEST", as_of="2026-01-01") is None
+    assert len(store.versions("FRED:TEST", "value", "2026-01-02")) == 2
+
+
+def test_raw_is_written_once(store):
+    h = store.put_raw("fred", "req", b'{"a":1}')
+    assert store.put_raw("fred", "req", b'{"a":1}') == h
+    assert store.get_raw(h) == b'{"a":1}'
+
+
+def test_derived_carries_inputs_and_worst_status():
+    a, b = rec(1.0), rec(2.0, status=Status.STALE)
+    d = derived("X", "spread", "2026-01-02", 1.0, "pp", "spread@1", [a, b])
+    assert d.inputs == (a.id, b.id) and d.status == Status.STALE and d.provider == "derived"
+
+
+def client_for(routes):
+    def handler(request: httpx.Request):
+        for frag, (code, body) in routes.items():
+            if frag in str(request.url):
+                return httpx.Response(code, content=body if isinstance(body, bytes) else json.dumps(body).encode())
+        return httpx.Response(404, content=b"{}")
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_bcra_parse_and_quarantine(store):
+    body = {"status": 200, "results": [{"idVariable": 5, "detalle": [{"fecha": "2026-01-02", "valor": 1000.5}, {"fecha": "2026-01-05", "valor": 1001.0}]}]}
+    c = BcraConnector(store, client=client_for({"Monetarias/5": (200, body)}))
+    out = c.run("AR:USD_WHOLESALE")
+    assert out["ok"] and out["records"] == 2
+    r = store.latest("AR:USD_WHOLESALE")
+    assert r.value == 1001.0 and r.provider == "bcra" and r.raw_ref
+    bad = BcraConnector(store, client=client_for({"Monetarias/5": (200, {"weird": True})}))
+    out = bad.run("AR:USD_WHOLESALE")
+    assert out["kind"] == "quarantined" and "bcra" in store.quarantined()
+    assert bad.run("AR:USD_WHOLESALE")["kind"] == "Quarantined"  # not called again
+    assert store.latest("AR:USD_WHOLESALE").value == 1001.0  # cache still serves
+
+
+def test_offline_degrades_to_labelled_cache(store):
+    body = [{"date": "2026-01-02", "source": "Blue", "value_sell": 1200.0, "value_buy": 1180.0}]
+    BluelyticsConnector(store, client=client_for({"evolution": (200, body)})).run("AR:USD_BLUE")
+
+    def boom(request):
+        raise httpx.ConnectError("offline")
+    off = BluelyticsConnector(store, client=httpx.Client(transport=httpx.MockTransport(boom)))
+    out = off.run("AR:USD_BLUE")
+    assert not out["ok"] and "offline" in out["error"]
+    assert store.latest("AR:USD_BLUE", "sell").value == 1200.0
+    assert store.last_fetch("bluelytics")["ok"] == 0
+
+
+def test_dolarapi_flags_wide_spread(store):
+    body = [{"casa": "bolsa", "compra": 1000, "venta": 1500, "fechaActualizacion": "2026-01-02T15:00:00.000Z"},
+            {"casa": "blue", "compra": 1190, "venta": 1210, "fechaActualizacion": "2026-01-02T15:00:00.000Z"}]
+    DolarApiConnector(store, client=client_for({"dolares": (200, body)})).run("AR:USD_ALL")
+    assert store.latest("AR:USD_MEP", "sell").status == Status.SUSPECT
+    assert store.latest("AR:USD_BLUE", "sell").status == Status.FRESH
+
+
+def test_datosgobar_records_licence(store):
+    body = {"data": [["2026-01-01", 100.0], ["2026-02-01", 102.0]], "meta": [{}, {"dataset": {"license": "Creative Commons Attribution 4.0", "source": "INDEC"}}]}
+    DatosGobArConnector(store, client=client_for({"series": (200, body)})).run("AR:CPI")
+    assert "Creative Commons" in store.latest("AR:CPI").note
+
+
+def test_sec_facts_restatement_and_filings(store, secrets):
+    tickers = {"0": {"cik_str": 1234, "ticker": "EXMP", "title": "Example Corp"}}
+    facts = {"entityName": "Example Corp", "cik": 1234, "facts": {"us-gaap": {"Revenues": {"units": {"USD": [
+        {"start": "2025-01-01", "end": "2025-12-31", "val": 1000, "form": "10-K", "filed": "2026-02-10", "accn": "a1"},
+        {"start": "2025-01-01", "end": "2025-12-31", "val": 1050, "form": "10-K/A", "filed": "2026-05-01", "accn": "a2"},
+        {"start": "2025-07-01", "end": "2025-12-31", "val": 600, "form": "10-K", "filed": "2026-02-10", "accn": "a1"},
+    ]}}}, "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"end": "2026-01-31", "val": -5, "form": "10-K", "filed": "2026-02-10"}]}}}}}
+    subs = {"cik": 1234, "name": "Example Corp", "filings": {"recent": {"form": ["10-K", "4"], "accessionNumber": ["0001-26-1", "0001-26-2"], "filingDate": ["2026-02-10", "2026-02-11"], "reportDate": ["2025-12-31", ""], "primaryDocument": ["x.htm", "y.xml"]}}}
+    seen_ua = []
+
+    def handler(request):
+        seen_ua.append(request.headers.get("user-agent"))
+        u = str(request.url)
+        body = tickers if "company_tickers" in u else facts if "companyfacts" in u else subs
+        return httpx.Response(200, content=json.dumps(body).encode())
+    c = SecConnector(store, secrets, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert c.run("EXMP")["ok"]
+    assert set(seen_ua) == {"Example Research you@example.com"}
+    latest = store.latest("EXMP", "revenue:12m")
+    assert latest.value == 1050 and latest.status == Status.RESTATED
+    assert store.latest("EXMP", "revenue:12m", as_of="2026-03-01").value == 1000
+    assert store.latest("EXMP", "revenue:3m") is None  # 6-month span skipped
+    assert store.series("EXMP", "shares_outstanding")[0].status == Status.SUSPECT
+    c.run("EXMP", kind="filings")
+    f = store.kv_get("filings:EXMP")
+    assert [r["form"] for r in f["rows"]] == ["10-K"]
+
+
+def test_needs_key_and_price_sanity(store):
+    out = MassiveConnector(store, None).run("EXMP")
+    assert out["kind"] == "NeedsKey"
+    body = {"status": "OK", "results": [{"t": 1767571200000, "o": 10, "h": 11, "l": 9, "c": 10, "v": 100},
+                                         {"t": 1767657600000, "o": 10, "h": 200, "l": 9, "c": 150, "v": 100}]}
+    from tests.conftest import FakeSecrets
+    c = MassiveConnector(store, FakeSecrets(MASSIVE_API_KEY="x"), client=client_for({"aggs": (200, body)}))
+    assert c.run("EXMP")["ok"]
+    closes = store.series("EXMP", "close")
+    assert closes[-1].status == Status.SUSPECT and "split" in closes[-1].note
+
+
+def test_alphavantage_limit_message_is_not_quarantine(store):
+    from tests.conftest import FakeSecrets
+    c = AlphaVantageConnector(store, FakeSecrets(ALPHAVANTAGE_API_KEY="x"), client=client_for({"query": (200, {"Information": "rate limit"})}))
+    out = c.run("EXMP")
+    assert not out["ok"] and out["kind"] == "unavailable" and "alphavantage" not in store.quarantined()
+
+
+def test_fred_parse_marks_copyright(store):
+    raw = json.dumps([{"SP500": {"title": "S&P 500", "units": "Index", "frequency": "Daily", "notes": "Copyright 2026 S&P", "data": {"2026-01-02": 6000.0}}}]).encode()
+    c = FredConnector(store, None)
+    recs = c.parse("FRED:SP500", raw, "req", "2026-01-03T00:00:00Z", "h")
+    assert recs[0].note.startswith("third-party") and recs[0].connector.startswith("openbb-fred")
+
+
+def test_rate_guard(store):
+    for _ in range(5):
+        store.log_fetch("massive", "X", True)
+    from tests.conftest import FakeSecrets
+    out = MassiveConnector(store, FakeSecrets(MASSIVE_API_KEY="x"), client=client_for({})).run("X")
+    assert out["kind"] == "RateLimited"
+
+
+def test_vault_roundtrip_and_ciphertext(tmp_path, monkeypatch):
+    monkeypatch.delenv("MERIDIAN_VAULT_PASSPHRASE", raising=False)
+    env = tmp_path / ".env"
+    env.write_text("FRED_API_KEY=abc123secret\nSEC_USER_AGENT=Example you@example.com\n")
+    v = Vault(tmp_path / "vault.enc", tmp_path / "keys" / "vault.key")
+    assert sorted(v.import_env(env)) == ["FRED_API_KEY", "SEC_USER_AGENT"]
+    assert b"abc123secret" not in (tmp_path / "vault.enc").read_bytes()
+    assert Vault(tmp_path / "vault.enc", tmp_path / "keys" / "vault.key").get("FRED_API_KEY") == "abc123secret"
+    assert oct((tmp_path / "keys" / "vault.key").stat().st_mode & 0o777) == "0o600"
+    assert {d["name"]: d["present"] for d in v.describe()}["MASSIVE_API_KEY"] is False
+    from meridian.vault import VaultError
+    with pytest.raises(VaultError):
+        Vault(tmp_path / "vault.enc", tmp_path / "other.key").get("FRED_API_KEY")

@@ -11,3 +11,11 @@ data/
 __pycache__/
 .venv/
 .DS_Store
+.secrets/
+*.key
+node_modules/
+web/dist/
+.pytest_cache/
+.ruff_cache/
+test-results/
+playwright-report/

@@ -1,0 +1,206 @@
+# Provider register. Every source the terminal reads from has an entry here, including the
+# ones it refuses to use. Terms were read on the date in `checked`; re-read them before relying
+# on an entry that is more than a few months old. Fetched data stays on this machine.
+#
+# redistribution: none | attribution | personal-only | public-domain | unknown
+# state: enabled | needs-key | rejected | not-enabled
+
+- id: fred
+  name: FRED (Federal Reserve Bank of St. Louis)
+  route: Open Data Platform (openbb-fred FredSeriesFetcher)
+  covers: [US rates, US inflation, index levels, oil, VIX, dollar index, exchange rates]
+  key: FRED_API_KEY
+  state: needs-key
+  url: https://fred.stlouisfed.org/docs/api/fred/
+  terms_url: https://fred.stlouisfed.org/docs/api/terms_of_use.html
+  checked: 2026-12-26
+  terms: >-
+    Free key. The app must show "This product uses the FRED® API but is not endorsed or
+    certified by the Federal Reserve Bank of St. Louis." Some series belong to third parties and
+    say "Copyright" in their notes (the S&P 500 and Dow Jones series do): personal use only.
+  redistribution: personal-only
+  limits: {per_minute: 120}
+  max_age_hours: 30
+  attribution: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis."
+
+- id: sec
+  name: SEC EDGAR (company facts, submissions)
+  route: Direct (data.sec.gov). The Open Data Platform's openbb-sec 2.0.0 sends a placeholder User-Agent, which EDGAR's fair-access rule does not allow, so this connector calls EDGAR itself with your declared User-Agent.
+  covers: [US fundamentals (us-gaap), foreign filers' fundamentals (ifrs-full, e.g. Argentine ADRs filing 20-F), filings list, shares outstanding]
+  key: SEC_USER_AGENT
+  state: needs-key
+  url: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+  terms_url: https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+  checked: 2026-12-26
+  terms: >-
+    Public data. Declare a User-Agent with a contact. At most 10 requests per second. No crawling
+    beyond what you need.
+  redistribution: public-domain
+  limits: {per_second: 8}
+  max_age_hours: 168
+
+- id: bcra
+  name: Banco Central de la República Argentina (API Estadísticas monetarias v4.0)
+  route: Direct (api.bcra.gob.ar)
+  covers: [official wholesale USD rate (Com. A 3500), retail USD rate, monthly and annual inflation, inflation expectations (REM), reserves, BADLAR and TAMAR rates]
+  key: null
+  state: enabled
+  url: https://www.bcra.gob.ar/apis-banco-central/
+  terms_url: https://www.bcra.gob.ar/aviso-legal/
+  checked: 2026-12-26
+  terms: >-
+    No key. Reuse allowed for informational, educational or academic purposes if you cite the
+    BCRA and keep the meaning intact. No commercial, advertising or campaign use without the
+    BCRA's written permission. Traffic is limited per IP (no number published).
+  redistribution: attribution
+  limits: {per_minute: 20}
+  max_age_hours: 30
+  attribution: "Fuente: Banco Central de la República Argentina (BCRA)"
+
+- id: bluelytics
+  name: Bluelytics (blue and official dollar, Argentina)
+  route: Direct (api.bluelytics.com.ar v2)
+  covers: [blue (informal) USD rate, Banco Nación retail USD rate, daily history since 2011]
+  key: null
+  state: enabled
+  url: https://bluelytics.com.ar/en/api
+  terms_url: https://bluelytics.com.ar/acerca
+  checked: 2026-12-26
+  terms: >-
+    Free, no sign-up. Data published under CC BY 4.0: cite Bluelytics. The blue value is the
+    median of several public quote sites, so it is an estimate of an informal market.
+  redistribution: attribution
+  limits: {per_minute: 10}
+  max_age_hours: 30
+  attribution: "Blue dollar data: Bluelytics (CC BY 4.0)"
+
+- id: dolarapi
+  name: DolarApi (Argentine dollar quotes)
+  route: Direct (dolarapi.com v1)
+  covers: [blue, MEP (bolsa), CCL, wholesale, card and crypto dollar quotes, current values only]
+  key: null
+  state: enabled
+  url: https://dolarapi.com/docs/
+  terms_url: https://dolarapi.com/docs/uso
+  checked: 2026-12-26
+  terms: >-
+    Use and local copies allowed; a publication must cite "DolarApi https://dolarapi.com".
+    Part of the data comes from third parties. Asks for about one query per series every
+    three hours.
+  redistribution: attribution
+  limits: {per_hour: 6}
+  max_age_hours: 30
+  attribution: "DolarApi https://dolarapi.com"
+
+- id: datosgobar
+  name: datos.gob.ar API de Series de Tiempo (INDEC consumer prices)
+  route: Direct (apis.datos.gob.ar/series)
+  covers: [Argentine national CPI level, monthly change]
+  key: null
+  state: enabled
+  url: https://datosgobar.github.io/series-tiempo-ar-api/
+  terms_url: https://datosgobar.github.io/series-tiempo-ar-api/terms/
+  checked: 2026-12-26
+  terms: >-
+    No key. Each series carries its own licence in its metadata; the connector stores the
+    licence the API reports with every fetch (the CPI series reports Creative Commons
+    Attribution 4.0).
+  redistribution: attribution
+  limits: {per_minute: 20}
+  max_age_hours: 800
+  attribution: "Fuente: INDEC, vía datos.gob.ar"
+
+- id: massive
+  name: Massive (formerly Polygon.io), Stocks Basic
+  route: Direct (api.massive.com v2 aggregates). The Open Data Platform's openbb-polygon is still AGPL-3.0 on PyPI, so it is not used.
+  covers: [US stock and ETF daily bars, 2 years of history]
+  key: MASSIVE_API_KEY
+  state: needs-key
+  url: https://massive.com/stocks
+  terms_url: https://massive.com/legal/market-data-terms-of-service
+  checked: 2026-12-26
+  terms: >-
+    Free key, 5 requests a minute, end-of-day bars, 2 years back. Market Data Terms (updated
+    2026-11-03): download, store and use for your own personal, non-business research only; no
+    sharing or redistribution; no training, fine-tuning or distilling AI or machine-learning
+    models on it; when the licence ends, delete it within 30 days (run `meridian purge massive`).
+  redistribution: none
+  limits: {per_minute: 5}
+  max_age_hours: 30
+
+- id: alphavantage
+  name: Alpha Vantage (free key)
+  route: Direct (www.alphavantage.co). The ODP extension is AGPL-3.0 on PyPI, so it is not used.
+  covers: [US daily bars, last 100 sessions on a free key]
+  key: ALPHAVANTAGE_API_KEY
+  state: needs-key
+  url: https://www.alphavantage.co/documentation/
+  terms_url: https://www.alphavantage.co/terms_of_service/
+  checked: 2026-12-26
+  terms: >-
+    25 requests a day. Personal, non-commercial use. Free keys get the latest 100 daily bars only.
+  redistribution: none
+  limits: {per_day: 25}
+  max_age_hours: 30
+
+- id: tiingo
+  name: Tiingo
+  state: rejected
+  checked: 2026-12-26
+  terms_url: https://www.tiingo.com/tos/
+  terms: >-
+    The terms updated 2026-12-03 forbid storing data from free (Starter) plans in any persistent
+    storage. This terminal keeps raw responses so every number can be traced and reproduced, so
+    the free plan cannot be used.
+  redistribution: none
+
+- id: stooq
+  name: Stooq
+  state: rejected
+  checked: 2026-12-26
+  terms_url: https://stooq.com/terms.html
+  terms: >-
+    Free historical data ends on 2027-01-01 (stooq.com/db/h). Scripted downloads now need a key
+    and are often refused; redistribution needs Stooq's consent.
+  redistribution: none
+
+- id: yahoo
+  name: Yahoo Finance (yfinance)
+  state: rejected
+  checked: 2026-12-26
+  terms: >-
+    Yahoo's terms do not allow automated access for this use, and the ODP extension
+    (openbb-yfinance 2.1.0) is AGPL-3.0-only.
+  redistribution: none
+
+- id: byma
+  name: BYMA (Bolsas y Mercados Argentinos)
+  state: not-enabled
+  checked: 2026-12-26
+  terms_url: https://www.byma.com.ar/productos/productos-de-datos/market-data/apis
+  terms: >-
+    BYMA's official market-data APIs are not offered to individuals. The open.bymadata.com.ar
+    site has public but undocumented endpoints with no published terms, so the terminal does not
+    collect from it. Argentine companies with US listings (YPF, GGAL, BMA, PAM and others) are
+    covered through SEC filings and US prices instead.
+  redistribution: unknown
+
+- id: estimates
+  name: Analyst estimates
+  state: not-enabled
+  checked: 2026-12-26
+  terms: >-
+    No free provider found whose terms allow storing analyst estimates locally. The estimates
+    panel says so instead of showing anything.
+  redistribution: unknown
+
+- id: sample
+  name: Invented sample data
+  route: Generated on this machine
+  covers: [sample workspace only]
+  key: null
+  state: enabled
+  checked: 2026-12-26
+  terms: Invented numbers for trying the terminal. They describe no real company or market.
+  redistribution: public-domain
+  max_age_hours: 100000
