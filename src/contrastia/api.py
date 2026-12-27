@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .app import App, parse_as_of
 from .config import API_PORT, REPO_ROOT, load_settings
+from .engine.contract import EngineError
 from .journal import JournalError
 from .paper import GuardrailError
 from .provenance import iso, utcnow
@@ -80,7 +81,7 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
         a = A()
         b = asof(as_of)
         strip = a.strip(b)
-        return {"as_of": as_of, "now": iso(utcnow()), "strip": strip, "changes": a.changes(b, strip), "ideas": a.ideas(), "sample": a.sample}
+        return {"as_of": as_of, "now": iso(utcnow()), "strip": strip, "changes": a.changes(b, strip), "ideas": a.ideas(limit=8), "sample": a.sample}
 
     @api.get("/api/search")
     def search(q: str = ""):
@@ -167,10 +168,14 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
         a = A()
         if a.engine is None:
             raise HTTPException(404, "The research engine is not connected.")
-        i = a.engine.idea(idea_id)
+        if not idea_id or len(idea_id) > 64 or not all(c.isalnum() or c in "_-" for c in idea_id):
+            raise HTTPException(400, "Not an idea id.")
+        try:
+            i = a.idea_detail(idea_id)
+        except EngineError as e:
+            raise HTTPException(502, str(e)) from None
         if not i:
             raise HTTPException(404, "No such idea.")
-        i["evidence"] = a.engine.evidence(entity=i["subject"])
         return i
 
     @api.get("/api/evidence")
@@ -273,6 +278,8 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
 
         @api.get("/{path:path}")
         def spa(path: str):
+            if path == "api" or path.startswith("api/"):
+                raise HTTPException(404, "No such API route.")
             f = (WEB_DIST / path).resolve()
             if path and f.is_file() and WEB_DIST.resolve() in f.parents:
                 return FileResponse(f)

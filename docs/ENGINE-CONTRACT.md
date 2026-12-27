@@ -8,6 +8,11 @@ nothing else changes.
 Reference implementation of the reader: `src/contrastia/engine/contract.py`.
 Invented stand-in used for building and tests: `src/contrastia/engine/fake.py`.
 Ledger check done on the terminal side: `src/contrastia/engine/verify.py`.
+Display fields and cross-checks: `src/contrastia/engine/normalize.py`.
+
+Checked against attest-engine's own server (commit `771fdfe`, demo dataset of 408 ideas and
+2,140 ledger entries) on 2026-12-27. Where the engine and the first draft of this file
+differed, this file now follows the engine.
 
 ## Rules the terminal enforces on itself
 
@@ -37,7 +42,7 @@ know it in advance beyond the URL setting.
 | `GET /v1/ideas/{idea_id}` | | `Idea` plus `history: [LedgerEntry]` for that idea |
 | `GET /v1/label-stats` | `book` (optional) | `[LabelStat]` |
 | `GET /v1/evidence` | `entity`, `place`, `start`, `end` (all optional) | `[EvidenceRecord]` |
-| `GET /v1/evidence/snapshots/{snapshot_id}` | | `{snapshot_id, idea_id, frozen_at, records: [record_id]}` |
+| `GET /v1/evidence/snapshots/{snapshot_id}` | | `{snapshot_id, idea_id, frozen_at, records: [record_id], content_sha256}` |
 | `GET /v1/evidence/snapshots/latest` | `subject` | `{snapshot_id}` or 404 |
 | `GET /v1/ledger` | `since` (optional, compared to `recorded_at`) | `[LedgerEntry]` in `seq` order per book |
 | `GET /v1/changes` | `since` (optional) | `[Change]`, newest first |
@@ -45,6 +50,9 @@ know it in advance beyond the URL setting.
 ### Feed
 
 `{id, name, status: running|gap|silent|retired, last_record_at, gap_hours, forward_only, useful: useful|not useful|under evaluation}`
+
+`gap` is a recorded gap still inside the feed's silence limit. `retired` means a kill rule
+quarantined the feed. The terminal explains both next to the status.
 
 ### Idea
 
@@ -56,16 +64,24 @@ know it in advance beyond the URL setting.
  checks: [Check]}
 ```
 
-`subject` is the ledger idea's `ticker`. `created_at` is its `decision_time`.
-`ledger_ref` points at the label entry in the ledger so a reader can verify it.
+`subject` is the ledger idea's `ticker`. `name` is the ticker too; the terminal fills a
+company name from its own data and falls back to the ticker. `created_at` is the idea's
+`decision_time`.
+
+`label` is the pooled label: confirmed or contradicted if any rule says so, not_evaluated if
+the rules disagree. `checks` lists each rule's own result. `ledger_ref` points at the label
+entry whose value matches the pooled label, so a reader can verify it.
 
 ### Check
 
 ```
 {check_id, rule_id, rule_version, rule_text, rule_hash, registered_at,
- observed|null, baseline, threshold, window, result, quality_flags: [str],
- evidence_snapshot_id}
+ observed|null, baseline: {mean, sd, windows: [number]}, threshold: {z: number},
+ window: days, result, reason, quality_flags: [str], evidence_snapshot_id|null}
 ```
+
+`rule_text` is the rule as canonical JSON and `rule_hash` is its sha256, the same value as
+the label entry's `rule_sha256`. `reason` is the engine's one-line explanation of the result.
 
 `registered_at` must be earlier than the idea's decision time. The terminal shows both, so
 a reader can see the rule was fixed before the result was known.
@@ -74,9 +90,17 @@ a reader can see the rule was fixed before the result was known.
 
 `{label, n, mean_return|null, ci_low|null, ci_high|null, benchmark_mean|null, horizon}`
 
+`mean_return` is the paper return after costs. `benchmark_mean` is an equal-weight
+benchmark over the same dates. `horizon` is a phrase such as "20 trading days".
+
 ### EvidenceRecord
 
 `{record_id, feed_id, entity, place: {name, lat, lon}, event_time, ingestion_time, value|null, unit, quality_flags: [str], source, terms}`
+
+Evidence covers the alternative-data feeds only, never price rows. Aircraft without an
+airline callsign are pseudonymised by the engine; the terminal shows the pseudonym and never
+tries to resolve it. A single answer holds at most 500 records, so the terminal asks for each
+check's own window (current window plus baseline windows before the decision time).
 
 ### LedgerEntry
 
@@ -95,8 +119,14 @@ from 64 zeros. This is the formula in attest-engine's `src/attest/ledger.py` as 
 
 ## What the terminal does with it
 
-- Research view: ideas with their label, the rule text, when the rule was registered, the
-  check's numbers and quality flags, and a link to the evidence snapshot.
+- Research view: ideas filtered by label and searchable, each with its pooled label, every
+  rule's own result and reason, the rule summary, when the rule was registered, the numbers,
+  quality flags and the evidence the checks read.
+- Cross-checks, shown as ticks or crosses: the pooled label matches its ledger entry; each
+  check's result and rule hash match its label entry; the snapshot's `content_sha256`
+  matches the `snapshot_sha256` written into the hash-chained ledger when the label was
+  made; and the snapshot's record count matches the ledger's `n_records`. Recomputing the
+  snapshot hash itself would need record versions and payloads, which v1 does not serve.
 - Morning screen: engine changes since the last visit, mixed into the change list.
 - Security view: if the engine has an idea on the ticker, its label and checks appear as a
   card next to the fundamentals. The terminal never computes a label of its own.

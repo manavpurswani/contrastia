@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import subprocess
 import threading
+import time
 from datetime import date, datetime, timedelta
 
 from .analytics import dcf as DCF
@@ -14,6 +15,7 @@ from .connectors.ar import BcraConnector, BluelyticsConnector, DatosGobArConnect
 from .connectors.base import Connector
 from .connectors.us import AlphaVantageConnector, FredConnector, MassiveConnector, SecConnector
 from .engine.contract import MIN_SAMPLE, EngineError, connect
+from .engine.normalize import FEED_STATUS, POOLING, normalize_idea, verify_idea
 from .engine.verify import verify_chain
 from .journal import Journal
 from .paper import Books
@@ -103,6 +105,8 @@ class App:
             self.engine = None
             self.store.log_error("engine", str(e))
         self.books = Books(self.store, self.journal, s.books_dir, engine=self.engine)
+        self._engine_cache: dict[str, tuple[float, object]] = {}
+        self._engine_lock = threading.Lock()
         self.derived: dict[str, Record] = {}
         self._refresh_lock = threading.Lock()
         self.refreshing: dict | None = None
@@ -320,7 +324,7 @@ class App:
                 items.append({"kind": "book", "text": f"{b['name']} is {-100 * dd:.1f}% below its peak", "detail": f"limit {ddcap:g}%", "book": b["id"], "at": None})
         if self.engine is not None:
             try:
-                for c in self.engine.changes(None)[:12]:
+                for c in self._engine("changes", self.engine.changes)[:12]:
                     items.append({**c, "kind": "engine_" + c.get("kind", "item")})
             except EngineError as e:
                 items.append({"kind": "data", "text": "Research engine unreachable", "detail": str(e), "at": None})
@@ -333,26 +337,98 @@ class App:
                 break
         return items
 
-    def ideas(self) -> dict:
+    ENGINE_TTL = 20.0  # seconds; engine reads are cached briefly so screens do not refetch 2,000 ledger entries each time
+
+    def _engine(self, key: str, fn):
+        now = time.monotonic()
+        with self._engine_lock:
+            hit = self._engine_cache.get(key)
+            if hit and now - hit[0] < self.ENGINE_TTL:
+                return hit[1]
+        value = fn()
+        with self._engine_lock:
+            self._engine_cache[key] = (now, value)
+        return value
+
+    def company_name(self, subject: str) -> str | None:
+        meta = self.store.kv_get(f"meta:{subject}") or {}
+        if meta.get("name"):
+            return meta["name"]
+        hit = ((self.store.kv_get("sec:tickers") or {}).get("table") or {}).get(subject.upper())
+        return hit[1] if hit else None
+
+    def _verified_ledger(self) -> tuple[list[dict], dict]:
+        try:
+            entries = self._engine("ledger", self.engine.ledger)
+        except EngineError as e:
+            return [], {"entries": 0, "problems": [str(e)], "checked_here": False}
+        problems = self._engine("ledger_check", lambda: verify_chain(entries))
+        return entries, {"entries": len(entries), "problems": problems, "checked_here": True}
+
+    def ideas(self, limit: int | None = None) -> dict:
         if self.engine is None:
             return {"connected": False, "ideas": [], "message": "The research engine is not connected. Everything else works without it."}
         try:
-            ideas = self.engine.ideas()
-            stats = self.engine.label_history()
+            raw = self._engine("ideas", self.engine.ideas)
+            stats = [dict(x) for x in self._engine("label_stats", self.engine.label_history)]
+            health = dict(self._engine("health", self.engine.health))
         except EngineError as e:
             return {"connected": False, "ideas": [], "message": str(e)}
-        for s in stats:
-            if s.get("n", 0) < MIN_SAMPLE:
+        for st in stats:
+            if st.get("n", 0) < MIN_SAMPLE:
                 for k in ("mean_return", "ci_low", "ci_high", "benchmark_mean"):
-                    s[k] = None
-                s["too_small"] = True
-        try:
-            entries = self.engine.ledger()
-            ledger = {"entries": len(entries), "problems": verify_chain(entries), "checked_here": True}
-        except EngineError as e:
-            ledger = {"entries": 0, "problems": [str(e)], "checked_here": False}
-        return {"connected": True, "fake": any(i.get("fake") for i in ideas), "ideas": ideas, "label_stats": stats,
-                "min_sample": MIN_SAMPLE, "health": self.engine.health(), "ledger": ledger}
+                    st[k] = None
+                st["too_small"] = True
+        health["feeds"] = [dict(f, status_help=FEED_STATUS.get(f.get("status"), "")) for f in health.get("feeds") or []]
+        ideas = sorted((normalize_idea(i, self.company_name) for i in raw),
+                       key=lambda i: ((i.get("label") or {}).get("labelled_at") or i.get("created_at") or ""), reverse=True)
+        counts: dict[str, int] = {}
+        for i in ideas:
+            v = (i.get("label") or {}).get("value", "unknown")
+            counts[v] = counts.get(v, 0) + 1
+        _entries, ledger = self._verified_ledger()
+        return {"connected": True, "fake": any(i.get("fake") for i in raw), "total": len(ideas), "counts": counts,
+                "ideas": ideas[:limit] if limit else ideas, "label_stats": stats, "min_sample": MIN_SAMPLE,
+                "health": health, "ledger": ledger, "pooling": POOLING}
+
+    def idea_detail(self, idea_id: str) -> dict | None:
+        if self.engine is None:
+            return None
+        raw = self.engine.idea(idea_id)
+        if not raw:
+            return None
+        idea = normalize_idea(raw, self.company_name)
+        snaps = {}
+        for c in idea["checks"]:
+            sid = c.get("evidence_snapshot_id")
+            if sid and sid not in snaps:
+                snaps[sid] = self.engine.snapshot(sid)
+        entries, ledger = self._verified_ledger()
+        verification = verify_idea(idea, entries, snaps)
+        verification["ledger_ok"] = ledger["checked_here"] and not ledger["problems"]
+        evidence, seen = [], set()
+        decided = parse_iso(idea["created_at"]) if idea.get("created_at") else None
+        for c in idea["checks"]:
+            w = c.get("window")
+            # the current window plus the baseline windows the rule compares it with
+            span = int(w) * (1 + len(c.get("baseline_windows") or [])) + 1 if isinstance(w, int) else None
+            start = iso(decided - timedelta(days=span)) if decided and span else None
+            for e in self.engine.evidence(entity=idea["subject"], start=start, end=iso(decided) if decided and start else None):
+                if e.get("record_id") not in seen:
+                    seen.add(e.get("record_id"))
+                    evidence.append(e)
+        used = set()
+        for sn in snaps.values():
+            used.update((sn or {}).get("records") or [])
+        for c in idea["checks"]:
+            sn = snaps.get(c.get("evidence_snapshot_id")) or {}
+            c["snapshot"] = {"frozen_at": sn.get("frozen_at"), "records": len(sn.get("records") or []),
+                             "content_sha256": sn.get("content_sha256")} if sn else None
+        shown = [e for e in evidence if e.get("record_id") in used] or evidence
+        shown.sort(key=lambda e: e.get("event_time") or "", reverse=True)
+        return {**idea, "verification": verification, "pooling": POOLING,
+                "evidence": shown[:200], "evidence_total": len(shown), "evidence_capped": len(evidence) >= 500,
+                "history": raw.get("history") or []}
 
     # ---- security ------------------------------------------------------
     def search(self, q: str) -> list[dict]:

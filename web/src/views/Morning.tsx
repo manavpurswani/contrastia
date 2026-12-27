@@ -11,17 +11,25 @@ export interface Tile {
   missing?: string; alert?: boolean;
 }
 export interface Change { kind: string; text: string; detail?: string; subject?: string; journal_id?: string; idea_id?: string; book?: string; at?: string | null; fake?: boolean; record?: Rec }
+export interface Check {
+  check_id: string; rule_id: string; rule_version: number; rule_text: string; rule_hash: string; registered_at: string;
+  observed: number | null; result: string; reason: string | null; quality_flags: string[]; evidence_snapshot_id: string | null;
+  rule_summary: string; baseline_mean: number | null; baseline_sd: number | null; baseline_windows: number[];
+  threshold_text: string; window_text: string;
+  snapshot?: { frozen_at: string | null; records: number; content_sha256: string | null } | null;
+}
 export interface Idea {
-  idea_id: string; subject: string; name: string; direction: string; book: string; created_at: string; base_score: number;
+  idea_id: string; subject: string; name: string; display_name: string; direction: string; book: string; created_at: string; base_score: number;
   factors: { name: string; value: number | null; weight: number; note?: string }[];
   label: { value: string; reason: string; rule_id: string | null; rule_version: number | null; registered_at: string; labelled_at: string; ledger_ref?: { book_id: string; seq: number } };
-  checks: { check_id: string; rule_id: string; rule_version: number; rule_text: string; rule_hash: string; registered_at: string; observed: number | null; baseline: number; threshold: number; window: string; result: string; quality_flags: string[]; evidence_snapshot_id: string }[];
+  checks: Check[]; pooled: boolean;
   fake?: boolean;
 }
+export interface Feed { id: string; name: string; status: string; status_help: string; last_record_at: string; gap_hours: number; forward_only: boolean; useful: string }
 export interface IdeasPayload {
-  connected: boolean; fake?: boolean; message?: string; ideas: Idea[];
+  connected: boolean; fake?: boolean; message?: string; ideas: Idea[]; total?: number; counts?: Record<string, number>; pooling?: string;
   label_stats?: { label: string; n: number; mean_return: number | null; ci_low: number | null; ci_high: number | null; benchmark_mean: number | null; horizon: string; too_small?: boolean }[];
-  min_sample?: number; health?: { feeds: { id: string; name: string; status: string; last_record_at: string; gap_hours: number; forward_only: boolean; useful: string }[]; name: string; version: string };
+  min_sample?: number; health?: { feeds: Feed[]; name: string; version: string; as_of?: string };
   ledger?: { entries: number; problems: string[]; checked_here: boolean };
 }
 interface MorningPayload { as_of: string | null; now: string; strip: Tile[]; changes: Change[]; ideas: IdeasPayload; sample: boolean }
@@ -178,7 +186,7 @@ export function IdeasPanel({ ideas, className = "", compact = false }: { ideas: 
             <li key={i.idea_id}>
               <button type="button" className="row-btn" onClick={() => go("security", i.subject)} style={{ gridTemplateColumns: "1fr auto" }}>
                 <span>
-                  <span className="t"><span className="mono">{i.subject}</span> · {i.name}</span>
+                  <span className="t"><span className="mono">{i.subject}</span>{i.display_name !== i.subject ? <> · {i.display_name}</> : null}</span>
                   <span className="d" style={{ display: "block" }}>{i.label.reason}</span>
                 </span>
                 <span style={{ textAlign: "right" }}>
@@ -188,6 +196,7 @@ export function IdeasPanel({ ideas, className = "", compact = false }: { ideas: 
               </button>
             </li>
           ))}
+          {ideas.total && ideas.total > ideas.ideas.length ? <li className="small muted" style={{ padding: "8px 12px" }}>{ideas.ideas.length} most recent of {ideas.total}. All of them are in Research.</li> : null}
         </ul>
       )}
     </Panel>

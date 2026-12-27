@@ -126,7 +126,8 @@ def test_fake_engine_follows_contract():
     for i in f.ideas():
         assert i["label"]["value"] in ("confirmed", "neutral", "contradicted", "not_evaluated")
         assert i["checks"] and all("registered_at" in c and "quality_flags" in c for c in i["checks"])
-        assert "(invented)" in i["name"] and i["subject"].endswith(".S")
+        assert i["name"] == i["subject"] and i["subject"].endswith(".S")  # the engine sends the ticker as the name
+        assert all("reason" in c for c in i["checks"])
     led = f.ledger()
     assert verify_chain(led) == []
     for i in f.ideas():
@@ -171,3 +172,42 @@ def test_morning_lists_big_moves_with_their_record(client):
     moves = [c for c in m["changes"] if c["kind"] == "move"]
     assert moves, "the invented crude oil drop should be listed"
     assert all(c["record"]["id"] for c in moves)
+
+
+def test_ideas_are_normalized_with_company_names_and_pooling(sample_app):
+    d = sample_app.ideas()
+    by = {i["idea_id"]: i for i in d["ideas"]}
+    assert by["I-101"]["display_name"] == "Dune Energy (invented)"  # filled from the terminal's own data
+    aldr = by["I-104"]
+    assert aldr["pooled"] and {c["result"] for c in aldr["checks"]} == {"neutral", "confirmed"}
+    c = aldr["checks"][0]
+    assert c["baseline_mean"] == 50.625 and c["threshold_text"] == "z 1.0" and c["window_text"] == "14 days"
+    assert "feed ais-demo" in c["rule_summary"] and c["rule"]["measure"] == "count"
+    assert d["total"] == 4 and sum(d["counts"].values()) == 4
+    assert {f["status"]: f["status_help"] for f in d["health"]["feeds"]}["retired"].startswith("Quarantined by a kill rule")
+    assert len(sample_app.ideas(limit=2)["ideas"]) == 2
+
+
+def test_idea_detail_checks_snapshot_hash_against_the_ledger(client):
+    d = client.get("/api/ideas/I-104").json()
+    v = d["verification"]
+    assert v["ledger_ok"] and all(r["ok"] for r in v["idea"])
+    for cid in ("C-4", "C-5"):
+        names = {r["check"]: r["ok"] for r in v["checks"][cid]}
+        assert names["snapshot hash"] is True and names["record count"] is True and names["rule hash"] is True
+    assert {e["feed_id"] for e in d["evidence"]} == {"ais-demo", "adsb-demo"}
+    assert client.get("/api/ideas/..%2Fx").status_code in (400, 404)
+    assert client.get("/api/ideas/NOPE").status_code == 404
+
+
+def test_tampered_snapshot_is_flagged():
+    from contrastia.engine.fake import FakeEngine
+    from contrastia.engine.normalize import normalize_idea, verify_idea
+
+    f = FakeEngine()
+    idea = normalize_idea(f.idea("I-101"), lambda s: None)
+    snap = dict(f.snapshot("S-881"), content_sha256="0" * 64)
+    v = verify_idea(idea, f.ledger(), {"S-881": snap})
+    assert {r["check"]: r["ok"] for r in v["checks"]["C-1"]}["snapshot hash"] is False
+    wrong = dict(idea, label=dict(idea["label"], value="contradicted"))
+    assert verify_idea(wrong, f.ledger(), {"S-881": f.snapshot("S-881")})["idea"][0]["ok"] is False
