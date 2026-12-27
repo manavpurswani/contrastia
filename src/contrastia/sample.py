@@ -88,7 +88,23 @@ def generate() -> list[Record]:
                 recs.append(_rec(t, "close", d, round(px * 1.006, 2), "USD", "second invented source, for showing disagreement", provider="sample2"))
         recs += _fundamentals(rng, t, c)
     recs += _argentina(rng, days)
+    recs += _gold()
     return recs
+
+
+GOLD_META = {"title": "Gold, monthly average (invented)", "units": "USD per troy ounce", "sample": True}
+
+
+def _gold() -> list[Record]:
+    """Invented monthly gold averages, on their own seed so the other sample series stay as they were."""
+    rng = random.Random(20261227)
+    months = sorted({d[:7] for d in business_days(START, END)})[:-1]
+    out, v = [], 2300.0
+    for m in months:
+        v *= math.exp(0.006 + 0.04 * rng.gauss(0, 1))
+        out.append(_rec("SAMPLE:GOLD", "value", m, round(v, 2), "USD per troy ounce", "Gold monthly average (invented)",
+                        known_at=m + "-28T21:00:00Z"))
+    return out
 
 
 def _fundamentals(rng, t, c) -> list[Record]:
@@ -162,8 +178,13 @@ def seed(app) -> dict:
     """Load the sample workspace: records, metadata, books, journal and trades."""
     store = app.store
     if store.kv_get("sample:seeded") == 1:
+        if store.latest("SAMPLE:GOLD") is None:  # sample workspaces made before the gold series existed
+            store.add_records(_gold())
+            store.kv_set("meta:SAMPLE:GOLD", GOLD_META)
+            return {"seeded": False, "added": "SAMPLE:GOLD"}
         return {"seeded": False}
     counts = store.add_records(generate())
+    store.kv_set("meta:SAMPLE:GOLD", GOLD_META)
     for t, c in COMPANIES.items():
         store.kv_set(f"meta:{t}", {"name": c["name"], "sector": c["sector"], "country": c["country"], "sample": True})
     for s, (title, unit, *_rest) in MACRO.items():

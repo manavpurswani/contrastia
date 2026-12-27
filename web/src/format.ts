@@ -70,8 +70,15 @@ export function byFmt(l: Lang, v: number | null | undefined, fmt: string): strin
   }
 }
 
+const MONTH_ONLY = /^\d{4}-\d{2}$/;
+
+function monthOnly(l: Lang, iso: string): string {
+  return new Intl.DateTimeFormat(loc(l), { year: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "-15T12:00:00Z"));
+}
+
 export function date(l: Lang, iso: string | null | undefined, withTime = false): string {
   if (!iso) return "n/a";
+  if (MONTH_ONLY.test(iso)) return monthOnly(l, iso);
   const d = new Date(iso.length === 10 ? iso + "T12:00:00Z" : iso);
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat(loc(l), withTime
@@ -80,6 +87,7 @@ export function date(l: Lang, iso: string | null | undefined, withTime = false):
 }
 
 export function shortDate(l: Lang, iso: string): string {
+  if (MONTH_ONLY.test(iso)) return monthOnly(l, iso);
   const d = new Date(iso.length === 10 ? iso + "T12:00:00Z" : iso);
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat(loc(l), { month: "short", day: "numeric", timeZone: "UTC" }).format(d);

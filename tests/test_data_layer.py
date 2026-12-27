@@ -260,3 +260,106 @@ def test_old_database_file_is_moved_once(tmp_path):
     s = load_settings("live", tmp_path)
     assert s.db_path.read_bytes() == b"old" and (ws / "contrastia.db-wal").exists()
     assert not (ws / "meridian.db").exists()
+
+
+def pink_sheet(rows, extra_part=None):
+    """A tiny invented workbook shaped like the World Bank monthly Pink Sheet."""
+    import io
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    strings: list[str] = []
+
+    def s(text):
+        if text not in strings:
+            strings.append(text)
+        return strings.index(text)
+
+    xml_rows = []
+    for n, cells in enumerate(rows, start=1):
+        cs = []
+        for col, v in cells.items():
+            if isinstance(v, str):
+                cs.append(f'<c r="{col}{n}" t="s"><v>{s(v)}</v></c>')
+            else:
+                cs.append(f'<c r="{col}{n}"><v>{v}</v></c>')
+        xml_rows.append(f'<row r="{n}">{"".join(cs)}</row>')
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("xl/workbook.xml", f'<workbook xmlns="{main}" xmlns:r="{rel}"><sheets>'
+                   f'<sheet name="Description" sheetId="1" r:id="rId1"/><sheet name="Monthly Prices" sheetId="2" r:id="rId2"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>')
+        z.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="{main}"><sheetData/></worksheet>')
+        z.writestr("xl/worksheets/sheet2.xml", extra_part or f'<worksheet xmlns="{main}"><sheetData>{"".join(xml_rows)}</sheetData></worksheet>')
+        z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{main}">' + "".join(f"<si><t>{escape(t)}</t></si>" for t in strings) + "</sst>")
+    return buf.getvalue()
+
+
+PINK_ROWS = [
+    {"A": "World Bank Commodity Price Data (The Pink Sheet)"},
+    {"A": "Updated on January 05, 2026"},
+    {"B": "Crude oil, average", "C": "Gold", "D": "Silver", "E": "Copper"},
+    {"B": "($/bbl)", "C": "($/troy oz)", "D": "($/troy oz)", "E": "($/mt)"},
+    {"A": "2025M10", "B": 60.1, "C": 2000.5, "D": 30.25, "E": 9000},
+    {"A": "2025M11", "B": 61.0, "C": 2050.0, "D": "…", "E": 9100},
+]
+LANDING_HTML = b'<a href="https://thedocs.worldbank.org/en/doc/abc-0050012026/related/CMO-Historical-Data-Monthly.xlsx">Monthly prices</a>'
+
+
+def test_worldbank_reads_gold_from_the_monthly_workbook(store):
+    from contrastia.connectors.world import WorldBankConnector
+
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        if "commodity-markets" in str(request.url):
+            return httpx.Response(200, content=LANDING_HTML)
+        if request.url.host == "thedocs.worldbank.org":
+            return httpx.Response(200, content=pink_sheet(PINK_ROWS))
+        return httpx.Response(404)
+
+    out = WorldBankConnector(store, client=httpx.Client(transport=httpx.MockTransport(handler))).run("WB:PINK")
+    assert out["ok"], out
+    gold = store.latest("WB:GOLD")
+    assert gold.value == 2050.0 and gold.period == "2025-11" and gold.unit == "USD per troy ounce"
+    assert "monthly average" in gold.note and "january 05, 2026" in gold.note.lower()
+    assert gold.request.endswith("/abc-0050012026/related/CMO-Historical-Data-Monthly.xlsx")
+    assert store.latest("WB:SILVER").period == "2025-10"  # "…" means no price that month, never filled
+    assert store.latest("WB:COPPER").unit == "USD per metric ton"
+    assert store.kv_get("worldbank:workbook_url")["url"] == gold.request
+
+
+def test_worldbank_refuses_changed_units_and_dtds(store):
+    from contrastia.connectors.world import WorldBankConnector
+
+    rows = [dict(r) for r in PINK_ROWS]
+    rows[3]["C"] = "($/kg)"
+    c = WorldBankConnector(store, client=client_for({"commodity-markets": (200, LANDING_HTML), "thedocs": (200, pink_sheet(rows))}))
+    out = c.run("WB:PINK")
+    assert out["kind"] == "quarantined" and "unit" in out["error"]
+
+    store.release("worldbank")
+    bomb = '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><worksheet>&a;</worksheet>'
+    from contrastia.connectors.world import read_sheet
+    with pytest.raises(Exception, match="DTD"):
+        read_sheet(pink_sheet(PINK_ROWS, extra_part=bomb), "Monthly Prices")
+
+
+def test_worldbank_ignores_links_to_other_hosts(store):
+    from contrastia.connectors.world import WorldBankConnector
+
+    page = b'<a href="https://evil.example/CMO-Historical-Data-Monthly.xlsx">x</a>'
+    hosts = []
+
+    def handler(request):
+        hosts.append(request.url.host)
+        if "commodity-markets" in str(request.url):
+            return httpx.Response(200, content=page)
+        return httpx.Response(200, content=pink_sheet(PINK_ROWS))
+
+    out = WorldBankConnector(store, client=httpx.Client(transport=httpx.MockTransport(handler))).run("WB:PINK")
+    assert out["ok"] and "evil.example" not in hosts and "thedocs.worldbank.org" in hosts

@@ -10,5 +10,8 @@ It uses, as installed Python packages and without copying their code:
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve
 Bank of St. Louis.
 
+Gold, silver and copper prices: World Bank, Commodity Price Data (The Pink Sheet),
+licensed under Creative Commons Attribution 4.0 (CC BY 4.0).
+
 Market data fetched by this software belongs to its providers and stays on the machine
 that fetched it. See src/contrastia/providers.yaml for each provider's terms.

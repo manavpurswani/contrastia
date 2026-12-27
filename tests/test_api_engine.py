@@ -211,3 +211,10 @@ def test_tampered_snapshot_is_flagged():
     assert {r["check"]: r["ok"] for r in v["checks"]["C-1"]}["snapshot hash"] is False
     wrong = dict(idea, label=dict(idea["label"], value="contradicted"))
     assert verify_idea(wrong, f.ledger(), {"S-881": f.snapshot("S-881")})["idea"][0]["ok"] is False
+
+
+def test_sample_gold_tile_is_a_monthly_series(tmp_path):
+    app = App(load_settings("sample", tmp_path), fake_engine=False)
+    gold = next(t for t in app.strip() if t["subject"] == "SAMPLE:GOLD")
+    assert gold["record"]["period"][4] == "-" and len(gold["record"]["period"]) == 7
+    assert "invented" in gold["label"] and "missing" not in gold

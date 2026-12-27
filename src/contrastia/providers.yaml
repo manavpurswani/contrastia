@@ -112,6 +112,25 @@
   max_age_hours: 800
   attribution: "Fuente: INDEC, vía datos.gob.ar"
 
+- id: worldbank
+  name: World Bank Commodity Price Data (the Pink Sheet)
+  route: Direct (monthly workbook CMO-Historical-Data-Monthly.xlsx, link read from worldbank.org/en/research/commodity-markets)
+  covers: [gold, silver and copper monthly average prices in nominal USD, since 1960]
+  key: null
+  state: enabled
+  url: https://www.worldbank.org/en/research/commodity-markets
+  terms_url: https://datacatalog.worldbank.org/search/dataset/0038238
+  checked: 2026-12-27
+  terms: >-
+    No key. The World Bank data catalog (dataset 0038238, "Commodity Prices - History and
+    Projections") lists it under Creative Commons Attribution
+    4.0: you may store and reuse it if you cite the World Bank. Prices are monthly averages,
+    updated early each month, and recent months can be revised. It is not a live price.
+  redistribution: attribution
+  limits: {per_day: 6}
+  max_age_hours: 900
+  attribution: "Source: World Bank, Commodity Price Data (The Pink Sheet), CC BY 4.0"
+
 - id: massive
   name: Massive (formerly Polygon.io), Stocks Basic
   route: Direct (api.massive.com v2 aggregates). The Open Data Platform's openbb-polygon is still AGPL-3.0 on PyPI, so it is not used.

@@ -66,7 +66,9 @@ names are ever printed:
 - `MASSIVE_API_KEY`: optional, for daily US stock prices (free tier: 5 requests a minute).
 - `ALPHAVANTAGE_API_KEY`: optional second price source.
 
-Argentine sources (BCRA, Bluelytics, DolarApi, datos.gob.ar) need no key.
+Argentine sources (BCRA, Bluelytics, DolarApi, datos.gob.ar) need no key, and neither does the
+World Bank Pink Sheet (monthly average gold, silver and copper prices, CC BY 4.0). Gold is a
+monthly average because no free daily gold price allows storing the data.
 
 ```sh
 uv run contrastia serve                  # your own data

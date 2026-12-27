@@ -14,6 +14,7 @@ from .config import REPO_ROOT, Settings, load_settings
 from .connectors.ar import BcraConnector, BluelyticsConnector, DatosGobArConnector, DolarApiConnector
 from .connectors.base import Connector
 from .connectors.us import AlphaVantageConnector, FredConnector, MassiveConnector, SecConnector
+from .connectors.world import WorldBankConnector
 from .engine.contract import MIN_SAMPLE, EngineError, connect
 from .engine.normalize import FEED_STATUS, POOLING, normalize_idea, verify_idea
 from .engine.verify import verify_chain
@@ -36,8 +37,7 @@ STRIP_LIVE = [
     {"group": "FX", "label": "USD per EUR", "subject": "FRED:DEXUSEU", "field": "value", "fmt": "fx"},
     {"group": "Commodities", "label": "WTI crude", "subject": "FRED:DCOILWTICO", "field": "value", "fmt": "usd"},
     {"group": "Commodities", "label": "Brent crude", "subject": "FRED:DCOILBRENTEU", "field": "value", "fmt": "usd"},
-    {"group": "Commodities", "label": "Gold", "subject": "GOLD", "field": "value", "fmt": "usd",
-     "gap": "No registered free source for gold. FRED stopped carrying the LBMA price in 2022."},
+    {"group": "Commodities", "label": "Gold, monthly average", "subject": "WB:GOLD", "field": "value", "fmt": "usd"},
     {"group": "Argentina", "label": "Dólar mayorista (A 3500)", "subject": "AR:USD_WHOLESALE", "field": "value", "fmt": "ars"},
     {"group": "Argentina", "label": "Dólar blue (venta)", "subject": "AR:USD_BLUE", "field": "sell", "fmt": "ars"},
     {"group": "Argentina", "label": "Dólar MEP (venta)", "subject": "AR:USD_MEP", "field": "sell", "fmt": "ars"},
@@ -52,8 +52,7 @@ STRIP_SAMPLE = [
     {"group": "Risk", "label": "Volatility index (invented)", "subject": "SAMPLE:VOL", "field": "value", "fmt": "num"},
     {"group": "FX", "label": "Dollar index (invented)", "subject": "SAMPLE:USD", "field": "value", "fmt": "num"},
     {"group": "Commodities", "label": "Crude oil (invented)", "subject": "SAMPLE:OIL", "field": "value", "fmt": "usd"},
-    {"group": "Commodities", "label": "Gold", "subject": "GOLD", "field": "value", "fmt": "usd",
-     "gap": "No registered free source for gold. FRED stopped carrying the LBMA price in 2022."},
+    {"group": "Commodities", "label": "Gold, monthly average (invented)", "subject": "SAMPLE:GOLD", "field": "value", "fmt": "usd"},
     {"group": "Argentina", "label": "Dólar mayorista (invented)", "subject": "AR:USD_WHOLESALE", "field": "value", "fmt": "ars"},
     {"group": "Argentina", "label": "Dólar blue (invented)", "subject": "AR:USD_BLUE", "field": "sell", "fmt": "ars"},
     {"group": "Argentina", "label": "Dólar MEP (invented)", "subject": "AR:USD_MEP", "field": "sell", "fmt": "ars"},
@@ -119,7 +118,7 @@ class App:
         self.connectors: dict[str, Connector] = {
             c.id: c(self.store, self.vault)
             for c in (FredConnector, SecConnector, BcraConnector, BluelyticsConnector, DolarApiConnector,
-                      DatosGobArConnector, MassiveConnector, AlphaVantageConnector)
+                      DatosGobArConnector, MassiveConnector, AlphaVantageConnector, WorldBankConnector)
         }
 
     # ---- helpers -------------------------------------------------------
@@ -140,12 +139,12 @@ class App:
             r = self.store.latest(subject, field, p, as_of=as_of)
             if r:
                 out.append(r)
-        order = {p: i for i, p in enumerate(PRICE_PROVIDERS + ("bcra", "bluelytics", "dolarapi", "fred", "sec", "datosgobar"))}
+        order = {p: i for i, p in enumerate(PRICE_PROVIDERS + ("bcra", "bluelytics", "dolarapi", "fred", "worldbank", "sec", "datosgobar"))}
         return sorted(out, key=lambda r: order.get(r.provider, 99))
 
     def primary_provider(self, subject: str, field: str) -> str | None:
         provs = self.store.providers_for(subject, field)
-        for p in PRICE_PROVIDERS + ("bcra", "bluelytics", "dolarapi", "fred", "sec", "datosgobar"):
+        for p in PRICE_PROVIDERS + ("bcra", "bluelytics", "dolarapi", "fred", "worldbank", "sec", "datosgobar"):
             if p in provs:
                 return p
         return provs[0] if provs else None
@@ -195,6 +194,7 @@ class App:
             plan.append(("bluelytics", "AR:USD_BLUE", {}))
             plan.append(("dolarapi", "AR:USD_ALL", {}))
             plan.append(("datosgobar", "AR:CPI", {}))
+            plan.append(("worldbank", "WB:PINK", {}))
             for b in self.books.list():
                 for subj in self.books.holdings(b["id"]):
                     plan.append(("massive", subj, {}))
