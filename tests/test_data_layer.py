@@ -159,7 +159,7 @@ def test_rate_guard(store):
 
 
 def test_vault_roundtrip_and_ciphertext(tmp_path, monkeypatch):
-    monkeypatch.delenv("MERIDIAN_VAULT_PASSPHRASE", raising=False)
+    monkeypatch.setenv("MERIDIAN_VAULT_BACKEND", "file")
     env = tmp_path / ".env"
     env.write_text("FRED_API_KEY=abc123secret\nSEC_USER_AGENT=Example you@example.com\n")
     v = Vault(tmp_path / "vault.enc", tmp_path / "keys" / "vault.key")
@@ -171,3 +171,68 @@ def test_vault_roundtrip_and_ciphertext(tmp_path, monkeypatch):
     from meridian.vault import VaultError
     with pytest.raises(VaultError):
         Vault(tmp_path / "vault.enc", tmp_path / "other.key").get("FRED_API_KEY")
+
+
+def test_vault_key_lives_in_the_keychain_not_a_file(tmp_path, fake_keychain):
+    from meridian.vault import KEYRING_SERVICE
+
+    key_file = tmp_path / "keys" / "vault.key"
+    v = Vault(tmp_path / "vault.enc", key_file)
+    v.set("FRED_API_KEY", "abc123secret")
+    assert v.backend == "keyring"
+    assert not key_file.exists()
+    assert list(fake_keychain.items) == [(KEYRING_SERVICE, v.keyring_account)]
+    assert Vault(tmp_path / "vault.enc", key_file).get("FRED_API_KEY") == "abc123secret"
+    # a second data folder gets its own item
+    other = Vault(tmp_path / "b" / "vault.enc", key_file)
+    assert other.keyring_account != v.keyring_account
+
+
+def test_old_key_file_moves_into_the_keychain(tmp_path, monkeypatch, fake_keychain):
+    key_file = tmp_path / "keys" / "vault.key"
+    monkeypatch.setenv("MERIDIAN_VAULT_BACKEND", "file")
+    Vault(tmp_path / "vault.enc", key_file).set("MASSIVE_API_KEY", "m-secret")
+    assert key_file.exists()
+    monkeypatch.delenv("MERIDIAN_VAULT_BACKEND")
+    v = Vault(tmp_path / "vault.enc", key_file)
+    assert v.backend == "keyring" and not key_file.exists()
+    assert v.get("MASSIVE_API_KEY") == "m-secret"
+
+
+def test_wrong_key_file_is_not_moved(tmp_path, monkeypatch, fake_keychain):
+    from cryptography.fernet import Fernet
+
+    from meridian.vault import VaultError
+
+    monkeypatch.setenv("MERIDIAN_VAULT_BACKEND", "file")
+    Vault(tmp_path / "vault.enc", tmp_path / "a.key").set("FRED_API_KEY", "x")
+    wrong = tmp_path / "b.key"
+    wrong.write_bytes(Fernet.generate_key())
+    monkeypatch.delenv("MERIDIAN_VAULT_BACKEND")
+    with pytest.raises(VaultError):
+        Vault(tmp_path / "vault.enc", wrong)
+    assert wrong.exists() and fake_keychain.items == {}
+
+
+def test_no_keychain_falls_back_to_the_file(tmp_path, monkeypatch):
+    import keyring
+    from keyring.backends import fail
+
+    from meridian.vault import VaultError
+
+    keyring.set_keyring(fail.Keyring())
+    v = Vault(tmp_path / "vault.enc", tmp_path / "vault.key")
+    assert v.backend == "file" and (tmp_path / "vault.key").exists()
+    monkeypatch.setenv("MERIDIAN_VAULT_BACKEND", "keyring")
+    with pytest.raises(VaultError):
+        Vault(tmp_path / "vault2.enc", tmp_path / "vault2.key")
+
+
+def test_vault_without_its_key_says_so(tmp_path, fake_keychain):
+    from meridian.vault import VaultError
+
+    v = Vault(tmp_path / "vault.enc", tmp_path / "vault.key")
+    v.set("FRED_API_KEY", "x")
+    fake_keychain.items.clear()
+    with pytest.raises(VaultError, match="neither the keychain nor the key file"):
+        Vault(tmp_path / "vault.enc", tmp_path / "vault.key")

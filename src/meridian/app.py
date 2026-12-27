@@ -175,7 +175,7 @@ class App:
             })
         return {
             "workspace": self.settings.workspace, "sample": self.sample, "version": git_version(), "records": self.store.count(),
-            "vault_ok": vault_ok, "keys": keys, "engine": engine, "providers": providers, "refreshing": self.refreshing,
+            "vault_ok": vault_ok, "vault_backend": getattr(self.vault, "backend", None), "keys": keys, "engine": engine, "providers": providers, "refreshing": self.refreshing,
             "errors": self.store.errors(30), "journal_chain": self.journal.verify_chain(),
         }
 

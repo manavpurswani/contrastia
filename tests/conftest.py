@@ -1,6 +1,38 @@
+import keyring
 import pytest
+from keyring.backend import KeyringBackend
 
 from meridian.store import Store
+
+
+class MemoryKeyring(KeyringBackend):
+    """In-memory keychain. Every test runs with it, so no test can read or write the real one."""
+
+    priority = 1
+
+    def __init__(self):
+        super().__init__()
+        self.items: dict[tuple[str, str], str] = {}
+
+    def get_password(self, service, username):
+        return self.items.get((service, username))
+
+    def set_password(self, service, username, password):
+        self.items[(service, username)] = password
+
+    def delete_password(self, service, username):
+        self.items.pop((service, username), None)
+
+
+@pytest.fixture(autouse=True)
+def fake_keychain(monkeypatch):
+    kr = MemoryKeyring()
+    previous = keyring.get_keyring()
+    keyring.set_keyring(kr)
+    monkeypatch.delenv("MERIDIAN_VAULT_BACKEND", raising=False)
+    monkeypatch.delenv("MERIDIAN_VAULT_PASSPHRASE", raising=False)
+    yield kr
+    keyring.set_keyring(previous)
 
 
 class FakeSecrets:

@@ -40,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     vault = Vault(settings.vault_path, settings.vault_key_file)
     if a.cmd == "vault":
         if a.action == "list":
+            where = {"keyring": "the system keychain", "file": str(settings.vault_key_file), "passphrase": "your passphrase"}
+            print(f"Vault key: {where.get(vault.backend, vault.backend)}")
             for d in vault.describe():
                 print(f"{d['name']:<22} {'present' if d['present'] else 'missing'}")
         elif a.action == "import-env":

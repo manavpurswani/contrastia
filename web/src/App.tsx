@@ -17,7 +17,7 @@ import { Sources } from "./views/Sources";
 import { Valuation } from "./views/Valuation";
 
 export interface StatusPayload {
-  workspace: string; sample: boolean; version: string; records: number; vault_ok: boolean;
+  workspace: string; sample: boolean; version: string; records: number; vault_ok: boolean; vault_backend?: string | null;
   keys: { name: string; provider: string; present: boolean }[];
   engine: { connected: boolean; name?: string; fake?: boolean; contract?: string; message?: string; feeds?: unknown[] };
   providers: Record<string, unknown>[];

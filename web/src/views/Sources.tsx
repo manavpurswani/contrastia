@@ -65,7 +65,7 @@ export function Sources({ status, reloadStatus }: ViewProps) {
         </div>
       </Panel>
 
-      <Panel title="Keys" id="keys" note="Kept in an encrypted file on this computer. Names only: values are never shown, logged or sent anywhere except to their own provider.">
+      <Panel title="Keys" id="keys" note="Kept in an encrypted file on this computer, locked by a key in the system keychain where there is one. Names only: values are never shown, logged or sent anywhere except to their own provider.">
         <table className="t">
           <tbody>{status.keys.map((k) => <tr key={k.name}><td className="mono">{k.name}</td><td>{k.provider}</td><td>{k.present ? <span className="ok">stored</span> : <span className="muted">not set</span>}</td></tr>)}</tbody>
         </table>
@@ -76,7 +76,7 @@ export function Sources({ status, reloadStatus }: ViewProps) {
         <dl className="kv panel-b">
           <dt>Workspace</dt><dd>{status.workspace}{status.sample ? " (invented data)" : ""}</dd>
           <dt>Records stored</dt><dd className="mono">{status.records.toLocaleString(lang === "es" ? "es-AR" : "en-US")}</dd>
-          <dt>Key vault</dt><dd>{status.vault_ok ? <span className="ok">opens</span> : <span className="no">cannot open</span>}</dd>
+          <dt>Key vault</dt><dd>{status.vault_ok ? <span className="ok">opens</span> : <span className="no">cannot open</span>}{status.vault_backend ? <span className="muted"> · key in {status.vault_backend === "keyring" ? "system keychain" : status.vault_backend === "passphrase" ? "passphrase" : "key file"}</span> : null}</dd>
           <dt>Journal chain</dt><dd>{status.journal_chain.ok ? <span className="ok">intact ({status.journal_chain.checked})</span> : <span className="no">broken</span>}</dd>
           <dt>Research engine</dt><dd>{status.engine.connected ? `${status.engine.name}, contract ${status.engine.contract}` : status.engine.message ?? "not connected"}</dd>
           <dt>Version</dt><dd className="mono">{status.version}</dd>

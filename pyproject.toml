@@ -12,6 +12,7 @@ dependencies = [
     "cryptography>=51.0.1",
     "fastapi>=0.168.5",
     "httpx>=0.29.0",
+    "keyring>=25.7,<26",
     "openbb-core>=2.0.1",
     "openbb-fred>=2.0.0",
     "python-dotenv>=1.2.4",
