@@ -3,6 +3,9 @@ view models the interface shows. Every number leaves here as a record or a recor
 
 from __future__ import annotations
 
+import math
+import re
+import secrets
 import subprocess
 import threading
 import time
@@ -61,6 +64,24 @@ STRIP_SAMPLE = [
 ]
 
 PRICE_PROVIDERS = ("massive", "alphavantage", "sample", "sample2")
+ALERT_KINDS = ("move_abs", "move_pct", "above", "below", "gap_above")
+ALERT_FIELDS = ("value", "close", "buy", "sell")
+MAX_ALERTS = 100
+MAX_LAYOUTS = 40
+SUBJECT_RE = re.compile(r"^[A-Z0-9][A-Z0-9.:_\-]{0,39}$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+LAYOUT_VIEWS = ("morning", "security", "valuation", "portfolio", "macro", "journal", "research", "sources")
+
+
+def alert_text(subject: str, kind: str, threshold: float, against: str | None) -> str:
+    t = f"{threshold:,.4g}"
+    return {
+        "move_abs": f"{subject} moves by {t} or more in one step",
+        "move_pct": f"{subject} moves {t}% or more in one step",
+        "above": f"{subject} is above {t}",
+        "below": f"{subject} is below {t}",
+        "gap_above": f"{subject} is {t}% or more above {against}",
+    }[kind]
 FUND_FIELDS = [
     ("revenue", "Revenue"), ("gross_profit", "Gross profit"), ("operating_income", "Operating income"),
     ("net_income", "Net income"), ("eps_diluted", "Diluted EPS"), ("operating_cash_flow", "Operating cash flow"),
@@ -256,37 +277,129 @@ class App:
             out.append(item)
         return out
 
+    # ---- alerts and layouts ---------------------------------------------
+    def _eval_alert(self, a: dict, as_of: str | None) -> tuple[bool, str, Record | None]:
+        p = self.primary_provider(a["subject"], a["field"])
+        if not p:
+            return False, "no data for this subject yet", None
+        series = [r for r in self.store.series(a["subject"], a["field"], p, as_of=as_of) if r.value is not None and r.status != Status.SUSPECT]
+        if not series:
+            return False, "no usable value yet", None
+        last = series[-1]
+        prev = series[-2] if len(series) > 1 else None
+        hit, detail = False, ""
+        if a["kind"] == "move_abs":
+            if not prev:
+                return False, "needs two values", last
+            d = last.value - prev.value
+            hit, detail = abs(d) >= a["threshold"], f"{d:+.3f}"
+        elif a["kind"] == "move_pct":
+            if not prev or not prev.value:
+                return False, "needs two values", last
+            d = 100 * (last.value / prev.value - 1)
+            hit, detail = abs(d) >= a["threshold"], f"{d:+.2f}%"
+        elif a["kind"] == "above":
+            hit, detail = last.value > a["threshold"], f"{last.value:,.2f}"
+        elif a["kind"] == "below":
+            hit, detail = last.value < a["threshold"], f"{last.value:,.2f}"
+        elif a["kind"] == "gap_above":
+            base_p = self.primary_provider(a["against"], "value") if a.get("against") else None
+            base = self.store.latest(a["against"], "value", base_p, as_of=as_of) if base_p else None
+            if not base or not base.value:
+                return False, f"no data for {a.get('against')} yet", last
+            g = 100 * (last.value / base.value - 1)
+            hit, detail = g >= a["threshold"], f"gap {g:.1f}%"
+        return hit, detail, last
+
     def _alerts(self, as_of: str | None) -> list[dict]:
         fired = []
         for a in self.store.kv_get("alerts", []):
-            p = self.primary_provider(a["subject"], a["field"])
-            if not p:
-                continue
-            series = [r for r in self.store.series(a["subject"], a["field"], p, as_of=as_of) if r.value is not None and r.status != Status.SUSPECT]
-            if len(series) < 1:
-                continue
-            last = series[-1]
-            prev = series[-2] if len(series) > 1 else None
-            hit, detail = False, ""
-            if a["kind"] == "move_abs" and prev:
-                d = last.value - prev.value
-                hit, detail = abs(d) >= a["threshold"], f"{d:+.3f} on {last.period}"
-            elif a["kind"] == "move_pct" and prev and prev.value:
-                d = 100 * (last.value / prev.value - 1)
-                hit, detail = abs(d) >= a["threshold"], f"{d:+.2f}% on {last.period}"
-            elif a["kind"] == "above":
-                hit, detail = last.value > a["threshold"], f"{last.value:,.2f} on {last.period}"
-            elif a["kind"] == "below":
-                hit, detail = last.value < a["threshold"], f"{last.value:,.2f} on {last.period}"
-            elif a["kind"] == "gap_above":
-                base_p = self.primary_provider(a["against"], "value")
-                base = self.store.latest(a["against"], "value", base_p, as_of=as_of) if base_p else None
-                if base and base.value:
-                    g = 100 * (last.value / base.value - 1)
-                    hit, detail = g >= a["threshold"], f"gap {g:.1f}% ({last.period})"
-            if hit:
+            hit, detail, last = self._eval_alert(a, as_of)
+            if hit and last:
                 fired.append({"kind": "alert", "alert_id": a["id"], "text": a["text"], "detail": detail, "record": rec_out(last), "subject": a["subject"], "at": last.known_at})
         return fired
+
+    def alert_list(self, as_of: str | None = None) -> list[dict]:
+        out = []
+        for a in self.store.kv_get("alerts", []):
+            hit, detail, last = self._eval_alert(a, as_of)
+            out.append({**a, "fired": hit, "detail": detail, "record": rec_out(last) if last else None})
+        return out
+
+    def add_alert(self, payload: dict) -> dict:
+        kind = payload.get("kind")
+        if kind not in ALERT_KINDS:
+            raise ValueError(f"Pick a condition: {', '.join(ALERT_KINDS)}.")
+        subject = str(payload.get("subject") or "").strip().upper()
+        if not SUBJECT_RE.match(subject):
+            raise ValueError("The subject must be a ticker or series id such as AAPL or FRED:DGS10.")
+        field = payload.get("field")
+        if not field:  # pick the field this subject actually has: prices are "close", the dollar rates "sell"
+            field = next((f for f in ("value", "close", "sell") if self.primary_provider(subject, f)), "value")
+        field = str(field)
+        if field not in ALERT_FIELDS:
+            raise ValueError(f"The field must be one of {', '.join(ALERT_FIELDS)}.")
+        try:
+            threshold = float(payload.get("threshold"))
+        except (TypeError, ValueError):
+            raise ValueError("The threshold must be a number.") from None
+        if not math.isfinite(threshold) or abs(threshold) > 1e12:
+            raise ValueError("The threshold must be a finite number.")
+        if kind in ("move_abs", "move_pct", "gap_above") and threshold < 0:
+            raise ValueError("Use a positive size for moves and gaps.")
+        against = None
+        if kind == "gap_above":
+            against = str(payload.get("against") or "").strip().upper()
+            if not SUBJECT_RE.match(against) or against == subject:
+                raise ValueError("A gap alert needs a second, different subject to compare with.")
+        alerts = self.store.kv_get("alerts", [])
+        if len(alerts) >= MAX_ALERTS:
+            raise ValueError(f"There are already {MAX_ALERTS} alerts. Remove one first.")
+        text = " ".join(str(payload.get("text") or "").split())[:160] or alert_text(subject, kind, threshold, against)
+        item = {"id": f"a{secrets.token_hex(4)}", "subject": subject, "field": field, "kind": kind, "threshold": threshold,
+                "against": against, "text": text, "created_at": iso(utcnow())}
+        alerts.append(item)
+        self.store.kv_set("alerts", alerts)
+        return item
+
+    def delete_alert(self, alert_id: str) -> int:
+        alerts = self.store.kv_get("alerts", [])
+        kept = [x for x in alerts if x["id"] != alert_id]
+        self.store.kv_set("alerts", kept)
+        return len(alerts) - len(kept)
+
+    def layouts(self) -> list[dict]:
+        raw = self.store.kv_get("layouts", [])
+        return raw if isinstance(raw, list) else []
+
+    def save_layout(self, payload: dict) -> dict:
+        name = " ".join(str(payload.get("name") or "").split())[:40]
+        if not name:
+            raise ValueError("Give the layout a name.")
+        view = payload.get("view")
+        if view not in LAYOUT_VIEWS:
+            raise ValueError("That screen cannot be saved as a layout.")
+        ticker = payload.get("ticker")
+        if ticker is not None:
+            ticker = str(ticker).upper()
+            if not SUBJECT_RE.match(ticker):
+                raise ValueError("The ticker is not valid.")
+        as_of = payload.get("as_of")
+        if as_of is not None and not DATE_RE.match(str(as_of)):
+            raise ValueError("The as-of date must look like 2026-12-01.")
+        items = [x for x in self.layouts() if x["name"].lower() != name.lower()]
+        if len(items) >= MAX_LAYOUTS:
+            raise ValueError(f"There are already {MAX_LAYOUTS} layouts. Remove one first.")
+        item = {"name": name, "view": view, "ticker": ticker, "as_of": as_of, "saved_at": iso(utcnow())}
+        items.append(item)
+        self.store.kv_set("layouts", sorted(items, key=lambda x: x["name"].lower()))
+        return item
+
+    def delete_layout(self, name: str) -> int:
+        items = self.layouts()
+        kept = [x for x in items if x["name"].lower() != name.strip().lower()]
+        self.store.kv_set("layouts", kept)
+        return len(items) - len(kept)
 
     def changes(self, as_of: str | None = None, strip: list[dict] | None = None) -> list[dict]:
         items = self._alerts(as_of)

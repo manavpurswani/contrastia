@@ -187,11 +187,11 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
 
     @api.get("/api/layouts")
     def layouts():
-        return A().store.kv_get("layouts", {})
+        return A().layouts()
 
     @api.get("/api/alerts")
-    def alerts():
-        return A().store.kv_get("alerts", [])
+    def alerts(as_of: str | None = None):
+        return A().alert_list(asof(as_of))
 
     # ---- write (local state only; nothing leaves the machine) ---------
     @api.post("/api/refresh")
@@ -234,31 +234,26 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
             raise HTTPException(400, str(e)) from None
 
     @api.post("/api/layouts")
-    def save_layouts(payload: dict = Body(...)):
-        A().store.kv_set("layouts", payload)
-        return {"ok": True}
+    def save_layout(payload: dict = Body(...)):
+        try:
+            return A().save_layout(payload)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+
+    @api.post("/api/layouts/delete")
+    def delete_layout(payload: dict = Body(...)):
+        return {"removed": A().delete_layout(str(payload.get("name") or ""))}
 
     @api.post("/api/alerts")
     def save_alert(payload: dict = Body(...)):
-        a = A()
-        kinds = ("move_abs", "move_pct", "above", "below", "gap_above")
-        if payload.get("kind") not in kinds or not payload.get("subject") or payload.get("threshold") is None:
-            raise HTTPException(400, f"alert needs subject, kind ({', '.join(kinds)}) and threshold")
-        alerts = a.store.kv_get("alerts", [])
-        item = {"id": f"a{len(alerts) + 1}_{int(utcnow().timestamp())}", "subject": payload["subject"][:60], "field": payload.get("field", "value")[:40],
-                "kind": payload["kind"], "threshold": float(payload["threshold"]), "against": payload.get("against"),
-                "text": (payload.get("text") or "")[:160] or f"{payload['subject']} {payload['kind']} {payload['threshold']}", "created_at": iso(utcnow())}
-        alerts.append(item)
-        a.store.kv_set("alerts", alerts)
-        return item
+        try:
+            return A().add_alert(payload)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
 
     @api.post("/api/alerts/{alert_id}/delete")
     def delete_alert(alert_id: str):
-        a = A()
-        alerts = a.store.kv_get("alerts", [])
-        kept = [x for x in alerts if x["id"] != alert_id]
-        a.store.kv_set("alerts", kept)
-        return {"removed": len(alerts) - len(kept)}
+        return {"removed": A().delete_alert(alert_id)}
 
     @api.post("/api/export")
     def export(payload: dict = Body(...)):

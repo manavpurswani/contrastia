@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ViewProps } from "../App";
-import { post } from "../api";
+import { post, useGet } from "../api";
+import type { Layout } from "../components/CommandBar";
 import { Panel, Skeleton } from "../components/bits";
 import { date } from "../format";
 import { useApp } from "../state";
@@ -12,6 +13,29 @@ interface Provider {
 }
 
 const STATE_BADGE: Record<string, string> = { enabled: "b-fresh", "needs-key": "b-estimated", rejected: "b-suspect", "not-enabled": "b-missing" };
+
+function LayoutsPanel() {
+  const { t, say, go, setAsOf } = useApp();
+  const l = useGet<Layout[]>("/api/layouts");
+  const remove = async (name: string) => {
+    try { await post("/api/layouts/delete", { name }); say(`Layout "${name}" removed.`); l.reload(); } catch (e) { say((e as Error).message); }
+  };
+  return (
+    <Panel title="Saved layouts" id="layouts" note={<>Save the screen you are on from the command bar: <span className="mono">save</span> and a name. Open one by typing its name there.</>}>
+      {l.data ? (l.data.length ? (
+        <ul className="list">
+          {l.data.map((x) => (
+            <li key={x.name} className="alert-row" style={{ gridTemplateColumns: "1fr auto auto" }}>
+              <span><span className="t">{x.name}</span><span className="d"> · {[t.views[x.view], x.ticker, x.as_of ? `as of ${x.as_of}` : null].filter(Boolean).join(" · ")}</span></span>
+              <button type="button" className="btn sm" onClick={() => { go(x.view, x.ticker ?? undefined); setAsOf(x.as_of ?? null); }} aria-label={`Open layout ${x.name}`}>Open</button>
+              <button type="button" className="btn sm" onClick={() => remove(x.name)} aria-label={`Remove layout ${x.name}`}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      ) : <div className="empty">No saved layouts yet.</div>) : <Skeleton rows={2} />}
+    </Panel>
+  );
+}
 
 export function Sources({ status, reloadStatus }: ViewProps) {
   const { lang, say } = useApp();
@@ -71,6 +95,8 @@ export function Sources({ status, reloadStatus }: ViewProps) {
         </table>
         <div className="panel-note">Add or change a key from a terminal: <span className="mono">uv run contrastia vault set NAME</span></div>
       </Panel>
+
+      <LayoutsPanel />
 
       <Panel title="This workspace" id="ws">
         <dl className="kv panel-b">

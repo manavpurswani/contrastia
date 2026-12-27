@@ -4,6 +4,7 @@ import { Badge, ErrorBox, Num, Panel, Skeleton, Spark } from "../components/bits
 import { byFmt, date, num, pct, tone } from "../format";
 import { useApp } from "../state";
 import type { Rec } from "../types";
+import { AlertsPanel } from "../components/Alerts";
 
 export interface Tile {
   group: string; label: string; subject: string; field: string; fmt: string;
@@ -170,6 +171,8 @@ export function Morning(_: ViewProps) {
       </Panel>
 
       <IdeasPanel ideas={d?.ideas} className="ideas-p" compact />
+
+      <AlertsPanel subjects={(d?.strip ?? []).map((x) => ({ subject: x.subject, field: x.field, label: x.label }))} onChange={m.reload} />
     </div>
   );
 }

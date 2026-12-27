@@ -361,3 +361,8 @@ table.t tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 60%,
 @media (max-width: 420px) {
   .asof { display: none; }
 }
+.alert-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 6px 12px; min-height: 44px; }
+.alert-row .dot { margin-top: 0; }
+.alert-row .t { font-size: 13px; }
+.alert-row .d { font-size: 12px; color: var(--ink-2); }
+.alert-form { border-top: 1px solid var(--line); }

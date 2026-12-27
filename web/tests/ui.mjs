@@ -203,6 +203,44 @@ await mission("skeptic: a pooled idea shows each rule and its ledger checks", as
   notes.push(`${ticks} checks passed`);
 });
 
+await mission("keyboard: save this screen as a layout and reopen it from the command bar", async (p, notes) => {
+  await p.goto(base + "/#/security/ALDR.S", { waitUntil: "networkidle" });
+  await p.keyboard.press("/");
+  await p.waitForSelector('[role="dialog"][aria-label="Command bar"]');
+  await p.keyboard.type("save Alder check");
+  await p.waitForSelector("#cmd-save-layout");
+  await p.keyboard.press("Enter");
+  await p.waitForSelector("text=Layout \"Alder check\" saved");
+  await p.goto(base + "/#/morning", { waitUntil: "networkidle" });
+  await p.keyboard.press("/");
+  await p.keyboard.type("Alder check");
+  await p.waitForSelector('[id="cmd-lay-Alder check"]');
+  await p.keyboard.press("Enter");
+  await p.waitForSelector("h1:has-text('Alder Robotics')");
+  expect(p.url().includes("#/security/ALDR.S"), "the layout should open the saved screen");
+  await p.goto(base + "/#/sources", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Remove layout Alder check" }).click();
+  await p.waitForSelector("text=No saved layouts yet.");
+  notes.push("saved, reopened, removed");
+});
+
+await mission("analyst: write an alert, see whether it is met, remove it", async (p, notes) => {
+  const panel = p.locator("section[aria-labelledby='alerts-h']");
+  await panel.waitFor();
+  const before = await panel.locator(".alert-row").count();
+  await p.fill("#alert-subject", "DUNE.S");
+  await panel.locator("select").selectOption("below");
+  await panel.getByLabel("Value").fill("1");
+  await panel.getByRole("button", { name: "Add alert" }).click();
+  const row = panel.locator(".alert-row", { hasText: "DUNE.S is below 1" });
+  await row.waitFor();
+  expect((await row.innerText()).includes("not met"), "a price of 1 should not be met for an invented stock near 50");
+  await row.getByRole("button", { name: /Remove alert/ }).click();
+  await row.waitFor({ state: "detached" });
+  expect(await panel.locator(".alert-row").count() === before, "the alert list should be back to where it was");
+  notes.push(`${before} sample alerts kept`);
+});
+
 // 9. 200% zoom: still usable (approximated by a 720px-wide viewport at 2x text)
 await mission("200% zoom: content reflows without sideways scroll", async (p) => {
   await p.goto(base + "/#/morning", { waitUntil: "networkidle" });

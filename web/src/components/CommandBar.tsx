@@ -6,19 +6,23 @@
  * live ticker search and terminal commands.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { get } from "../api";
+import { get, post } from "../api";
 import { useApp } from "../state";
 import { VIEWS, type ViewId } from "../types";
 
 export interface Cmd { id: string; label: string; hint?: string; group: string; keys?: string; run: () => void; words?: string }
 
 interface Hit { subject: string; name: string; stored: boolean }
+export interface Layout { name: string; view: ViewId; ticker: string | null; as_of: string | null; saved_at: string }
+
+const ALERT_RE = /^([A-Za-z0-9][A-Za-z0-9.:_\-]*)\s+(above|below|over|under|moves?)\s+(\d+(?:[.,]\d+)?)\s*(%?)$/i;
 
 const TICKER = /^[A-Za-z][A-Za-z0-9.\-]{0,11}$/;
 
 export function CommandBar() {
   const app = useApp();
-  const { palette, setPalette, paletteSeed, t, go, lang, setLang, theme, setTheme, setHelp, setAsOf, setTrade, setNoteSeed, ticker } = app;
+  const { palette, setPalette, paletteSeed, t, go, lang, setLang, theme, setTheme, setHelp, setAsOf, setTrade, setNoteSeed, ticker, view, asOf, say } = app;
+  const [layouts, setLayouts] = useState<Layout[]>([]);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const [hits, setHits] = useState<Hit[]>([]);
@@ -38,6 +42,10 @@ export function CommandBar() {
     }
   }, [palette, paletteSeed]);
 
+  useEffect(() => {
+    if (palette) get<Layout[]>("/api/layouts").then(setLayouts).catch(() => setLayouts([]));
+  }, [palette]);
+
   // live ticker search, debounced
   useEffect(() => {
     const word = q.trim().split(/\s+/).pop() ?? "";
@@ -51,7 +59,7 @@ export function CommandBar() {
   const items: Cmd[] = useMemo(() => {
     const out: Cmd[] = [];
     const raw = q.trim();
-    const m = raw.match(/^(dcf|val|chart|buy|sell|note|thesis)\s*(.*)$/i);
+    const m = raw.match(/^(dcf|val|chart|buy|sell|note|thesis|save|alert)\s*(.*)$/i);
     const verb = m?.[1].toLowerCase();
     const rest = m?.[2] ?? "";
 
@@ -71,11 +79,47 @@ export function CommandBar() {
       out.push({ id: "chart-x", group: "Go", label: `Chart ${rest.toUpperCase()}`, run: () => go("security", rest.toUpperCase()) });
     }
 
+    if (verb === "save") {
+      const name = rest.trim().slice(0, 40);
+      const tk = view === "security" || view === "valuation" ? ticker : null;
+      const what = [t.views[view], tk, asOf ? `as of ${asOf}` : null].filter(Boolean).join(" · ");
+      out.push({
+        id: "save-layout", group: "Layouts", label: name ? `Save this screen as "${name}"` : "Save this screen: type a name after save",
+        hint: what, run: () => {
+          if (!name) { setPalette(true, "save "); return; }
+          post<Layout>("/api/layouts", { name, view, ticker: tk, as_of: asOf }).then(() => say(`Layout "${name}" saved. Find it in the command bar.`)).catch((e: Error) => say(e.message));
+        },
+      });
+    }
+    if (verb === "alert") {
+      const am = rest.trim().match(ALERT_RE);
+      if (am) {
+        const subj = am[1].toUpperCase();
+        const word = am[2].toLowerCase();
+        const n = am[3].replace(",", ".");
+        const kind = word === "above" || word === "over" ? "above" : word === "below" || word === "under" ? "below" : am[4] ? "move_pct" : "move_abs";
+        const label = kind === "above" ? `${subj} is above ${n}` : kind === "below" ? `${subj} is below ${n}` : `${subj} moves ${n}${am[4] ? "%" : ""} or more in one step`;
+        out.push({ id: "alert-new", group: "Alerts", label: `New alert: ${label}`, hint: "Checked on stored data each time the morning screen loads", run: () => {
+          post("/api/alerts", { subject: subj, kind, threshold: n }).then(() => say(`Alert saved: ${label}.`)).catch((e: Error) => say(e.message));
+        } });
+      } else {
+        out.push({ id: "alert-new", group: "Alerts", label: "New alert: for example alert AAPL above 200, alert AR:USD_BLUE moves 3%", hint: "Or open the alerts form on the morning screen", run: () => { go("morning"); window.setTimeout(() => document.getElementById("alert-subject")?.focus(), 60); } });
+      }
+    }
+
     for (const h of hits.slice(0, 7)) {
       out.push({ id: "tk-" + h.subject, group: "Tickers", label: h.subject, hint: h.name + (h.stored ? "" : " · not fetched yet"), keys: "↵", run: () => go("security", h.subject), words: h.subject + " " + h.name });
       if (out.filter((o) => o.group === "Tickers").length === 1) {
         out.push({ id: "tkv-" + h.subject, group: "Tickers", label: `${h.subject} valuation`, hint: "Discounted cash flow with every input sourced", run: () => go("valuation", h.subject), words: h.subject + " dcf valuation" });
       }
+    }
+
+    for (const l of layouts) {
+      out.push({
+        id: "lay-" + l.name, group: "Layouts", label: `Layout: ${l.name}`,
+        hint: [t.views[l.view], l.ticker, l.as_of ? `as of ${l.as_of}` : null].filter(Boolean).join(" · "),
+        run: () => { go(l.view, l.ticker ?? undefined); setAsOf(l.as_of ?? null); }, words: "layout saved " + l.name,
+      });
     }
 
     VIEWS.forEach((v) => out.push({ id: "v-" + v.id, group: "Views", label: t.views[v.id as ViewId], keys: v.key, run: () => go(v.id), words: v.id }));
@@ -92,10 +136,10 @@ export function CommandBar() {
       { id: "terms", group: "About", label: t.views.terms, run: () => go("terms"), words: "terms términos" },
     );
 
-    if (!raw || m) return out.filter((o) => !m || ["Paper", "Journal", "Go", "Tickers"].includes(o.group) && (o.id === "trade" || o.id === "note" || o.id.startsWith("dcf-") || o.id.startsWith("chart-") || o.group === "Tickers"));
+    if (!raw || m) return out.filter((o) => !m || ["Paper", "Journal", "Go", "Tickers"].includes(o.group) && (o.id === "trade" || o.id === "note" || o.id.startsWith("dcf-") || o.id.startsWith("chart-") || o.group === "Tickers") || o.id === "save-layout" || o.id === "alert-new");
     const needle = raw.toLowerCase();
     return out.filter((o) => o.group === "Tickers" || (o.label + " " + (o.hint ?? "") + " " + (o.words ?? "") + " " + o.group).toLowerCase().includes(needle));
-  }, [q, hits, t, theme, lang, ticker, go, setHelp, setTheme, setLang, setAsOf, setTrade, setNoteSeed]);
+  }, [q, hits, layouts, t, theme, lang, ticker, view, asOf, go, say, setPalette, setHelp, setTheme, setLang, setAsOf, setTrade, setNoteSeed]);
 
   const safe = items.length ? Math.min(active, items.length - 1) : -1;
   const cur = safe >= 0 ? items[safe] : undefined;
@@ -151,7 +195,7 @@ export function CommandBar() {
             </div>
             <div id="cmd-list" role="listbox" aria-label="Commands" className="palette-list">
               {items.length === 0 ? (
-                <div className="empty">{TICKER.test(q.trim()) ? `Press Enter to open ${q.trim().toUpperCase()}.` : "No matching command. Try a ticker, or: dcf, buy, sell, note, thesis."}</div>
+                <div className="empty">{TICKER.test(q.trim()) ? `Press Enter to open ${q.trim().toUpperCase()}.` : "No matching command. Try a ticker, or: dcf, buy, sell, note, thesis, save, alert."}</div>
               ) : groups.map((g) => (
                 <div key={g.name} role="group" aria-label={g.name}>
                   <div className="palette-g" aria-hidden="true">{g.name}</div>

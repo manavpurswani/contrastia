@@ -53,8 +53,8 @@ export function Help() {
             </div>
             <p className="small muted" style={{ padding: "0 16px 16px", margin: 0 }}>
               {lang === "es"
-                ? "Comandos: un ticker (AAPL), dcf GGAL, chart YPF, buy 10 MSFT, sell 5 AAPL, note texto, thesis. Las operaciones son de práctica y piden confirmación."
-                : "Commands: a ticker (AAPL), dcf GGAL, chart YPF, buy 10 MSFT, sell 5 AAPL, note some text, thesis. Trades are paper and ask before saving."}
+                ? "Comandos: un ticker (AAPL), dcf GGAL, chart YPF, buy 10 MSFT, sell 5 AAPL, note texto, thesis, save nombre (guarda esta pantalla), alert AR:USD_BLUE moves 3%. Las operaciones son de práctica y piden confirmación."
+                : "Commands: a ticker (AAPL), dcf GGAL, chart YPF, buy 10 MSFT, sell 5 AAPL, note some text, thesis, save a name (keeps this screen), alert AAPL above 200. Trades are paper and ask before saving."}
             </p>
           </div>
         </>

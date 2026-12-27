@@ -218,3 +218,38 @@ def test_sample_gold_tile_is_a_monthly_series(tmp_path):
     gold = next(t for t in app.strip() if t["subject"] == "SAMPLE:GOLD")
     assert gold["record"]["period"][4] == "-" and len(gold["record"]["period"]) == 7
     assert "invented" in gold["label"] and "missing" not in gold
+
+
+def test_alerts_are_validated_and_report_their_state(tmp_path):
+    a = App(load_settings("sample", tmp_path), fake_engine=False)
+    states = {x["id"]: x for x in a.alert_list()}
+    assert set(states) == {"a1", "a2", "a3"} and all("fired" in x and "detail" in x for x in states.values())
+    item = a.add_alert({"subject": "aldr.s", "field": "close", "kind": "above", "threshold": "1"})
+    assert item["subject"] == "ALDR.S" and item["text"] == "ALDR.S is above 1"
+    assert next(x for x in a.alert_list() if x["id"] == item["id"])["fired"] is True
+    for bad in (
+        {"subject": "ALDR.S", "kind": "above", "threshold": "nan"},
+        {"subject": "ALDR.S", "kind": "above", "threshold": "1e400"},
+        {"subject": "ALDR.S", "kind": "sideways", "threshold": 1},
+        {"subject": "<script>", "kind": "above", "threshold": 1},
+        {"subject": "ALDR.S", "kind": "gap_above", "threshold": 5},
+        {"subject": "ALDR.S", "kind": "move_pct", "threshold": -2},
+        {"subject": "ALDR.S", "field": "__class__", "kind": "above", "threshold": 1},
+    ):
+        with pytest.raises(ValueError):
+            a.add_alert(bad)
+    assert a.delete_alert(item["id"]) == 1 and a.delete_alert(item["id"]) == 0
+    assert a.add_alert({"subject": "AR:USD_BLUE", "kind": "below", "threshold": 1})["field"] == "sell"
+    assert a.add_alert({"subject": "DUNE.S", "kind": "below", "threshold": 1})["field"] == "close"
+
+
+def test_layouts_save_replace_and_delete(tmp_path):
+    a = App(load_settings("sample", tmp_path), fake_engine=False)
+    a.save_layout({"name": "  Alder   review ", "view": "security", "ticker": "aldr.s", "as_of": "2026-10-01"})
+    a.save_layout({"name": "alder review", "view": "valuation", "ticker": "ALDR.S"})
+    assert [(x["name"], x["view"]) for x in a.layouts()] == [("alder review", "valuation")]
+    for bad in ({"name": "", "view": "morning"}, {"name": "x", "view": "privacy"}, {"name": "x", "view": "macro", "as_of": "yesterday"},
+                {"name": "x", "view": "security", "ticker": "../etc"}):
+        with pytest.raises(ValueError):
+            a.save_layout(bad)
+    assert a.delete_layout("ALDER REVIEW") == 1 and a.layouts() == []
