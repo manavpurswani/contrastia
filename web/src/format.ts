@@ -39,6 +39,7 @@ export function pct(l: Lang, v: number | null | undefined, digits = 2, sign = fa
 export function big(l: Lang, v: number | null | undefined, sign = false): string {
   if (v == null || !Number.isFinite(v)) return "n/a";
   const a = Math.abs(v);
+  if (a >= 1e12) return signed(nf(l, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v / 1e12), v, sign) + (l === "es" ? " billones" : " T");
   if (a >= 1e9) return signed(nf(l, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v / 1e9), v, sign) + (l === "es" ? " mil M" : " B");
   if (a >= 1e6) return signed(nf(l, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v / 1e6), v, sign) + " M";
   return num(l, v, 0, sign);
@@ -50,7 +51,7 @@ export function byUnit(l: Lang, v: number | null | undefined, unit: string, sign
   const u = (unit || "").toLowerCase();
   if (u === "fraction") return pct(l, v, 2, sign);
   if (u === "%" || u === "percent") return num(l, v, 2, sign) + "%";
-  if (u === "shares") return big(l, v, sign).replace(" B", " B sh").replace(" M", " M sh");
+  if (u === "shares") return big(l, v, sign) + (l === "es" ? " acc." : " sh");
   if (u === "ratio" || u === "x") return num(l, v, 1, sign) + "×";
   if (Math.abs(v) >= 1e6) return big(l, v, sign);
   return num(l, v, 2, sign);
