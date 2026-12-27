@@ -19,6 +19,7 @@ A local-first market research workspace built on OpenBB's Open Data Platform (OD
 ## Conventions
 - Python 3.11 or 3.12 (OpenBB lists 3.9.21 to 3.12). Lockfile, pinned dependencies, pytest, ruff, pre-commit with gitleaks.
 - `.env.example` only; gitignore `data/` and any cache. No real name, school or city in repo metadata; use the GitHub no-reply email.
+- The repo is public and should fit anyone who uses it: phrase owner-specific items generically ("the user's local market", "the owner's country"). Market features stay named (Argentina: BCRA, dollar rates, CEDEARs).
 - Keyboard-first UI, command bar, panels linked by colour groups, saved layouts. Calm, dense, no decoration.
 - Time-travel: any screen can be reproduced as of a past date from stored records (raw responses are cached locally and never edited; derived values are recomputed with a formula version).
 - Terminal must work when the research engine and perception lab are absent (market workspace + journal + paper portfolio).
@@ -35,5 +36,5 @@ Start with the data layer and provenance records, then security page and chart p
 ## Unverified or open
 - The OpenBB product page also mentions a Workspace-style interface; whether that front end can be built on or must be rewritten is unknown.
 - Providers and their terms: see `src/meridian/providers.yaml` (the register). No free provider allows storing analyst estimates.
-- How to treat Argentine instruments, the official and parallel exchange rates and inflation-adjusted returns.
+- How to treat instruments in the user's local market. Argentina is the first market covered (BCRA rates, official and parallel dollar rates, CEDEARs, inflation-adjusted returns); those stay named as features.
 - Form: a local web app (Python 3.12 backend on 127.0.0.1, React front end). Desktop wrapper optional later.

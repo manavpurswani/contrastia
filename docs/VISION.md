@@ -44,7 +44,7 @@ All market data enters through one layer built on the ODP. Each record: value, s
 
 ## 6. Valuation and portfolio analytics
 **DCF workbench**: starts from reported cash flows; set growth, margin, reinvestment and discount rate per year; shows implied value per share and a reverse view (what growth the current price assumes); two-assumption sensitivity grid; cross-checks (multiples vs peers and own history, dividend or earnings yield); models saved with assumptions and date, later compared with actual performance.
-**Portfolio analytics** (per book): time-weighted returns vs benchmark; volatility, downside deviation, max drawdown with dates; correlation and covariance (matrix and clusters); risk contribution per position; exposure by sector, country and currency (including peso effect); return attribution (market, picks, costs); simple stress cases (past drawdown applied to current weights). Each metric shows formula, window and source on demand; the terminal states sample size and warns when a statistic rests on too little data.
+**Portfolio analytics** (per book): time-weighted returns vs benchmark; volatility, downside deviation, max drawdown with dates; correlation and covariance (matrix and clusters); risk contribution per position; exposure by sector, country and currency (including the effect of the user's local currency, such as the Argentine peso); return attribution (market, picks, costs); simple stress cases (past drawdown applied to current weights). Each metric shows formula, window and source on demand; the terminal states sample size and warns when a statistic rests on too little data.
 
 ## 7. Command bar and keyboard model
 One command bar opens from anywhere. It takes a ticker or company name, commands (`chart`, `dcf`, `compare`, `screen`, `note`, `paper`, `evidence`, `export`, with arguments and completion), pairings (`AAPL vs MSFT`, `AAPL evidence 30d`) and plain questions (routed to the research engine's assistant, answering from stored records with citations). Everything reachable by mouse is reachable by keyboard with visible hints; colour-group linking; named layouts on one key; searchable, replayable command history with saved macros; destructive actions always ask first and show what changes. No command has side effects outside the machine, and none sends an order.
@@ -68,7 +68,7 @@ Paper trades record security, direction, size, entry rule and the idea it came f
 **Go-live criteria**: a dated written list (minimum paper trades, confirmed ideas beating unconfirmed after costs, max drawdown not exceeded, clean data-quality record) that cannot be edited after paper trading begins. No date or personal milestone is a criterion.
 
 ## 12. Licensing, data terms and legal posture
-Public repository under Apache-2.0 (chosen 2026-12-26 after reading OpenBB's LICENSE, which is Apache-2.0 since 2026-09-29). OpenBB is used only as PyPI packages; extensions still published as AGPL-3.0 are not used. Provider register for terms. No Bloomberg/OpenBB names in the title. Public sources only: no import path for tips, leaked documents or paid data of unclear origin. No brokerage connection until the go-live criteria are met; whether an Argentine resident can open and fund a foreign brokerage account is not researched.
+Public repository under Apache-2.0 (chosen 2026-12-26 after reading OpenBB's LICENSE, which is Apache-2.0 since 2026-09-29). OpenBB is used only as PyPI packages; extensions still published as AGPL-3.0 are not used. Provider register for terms. No Bloomberg/OpenBB names in the title. Public sources only: no import path for tips, leaked documents or paid data of unclear origin. No brokerage connection until the go-live criteria are met; whether a resident of the owner's country can open and fund a foreign brokerage account is not researched (for Argentina this includes exchange controls and the dollar rate that applies).
 
 ## 13. Performance, reliability, security
 Local-first so common actions never wait on the network: cached values appear at once and refresh in place with a visible state; heavy jobs run in the background with progress. Providers fail, throttle and change formats: degrade to labelled cache; a scheduled job refreshes the most-used data within limits; each connector is isolated and a connector returning odd shapes is quarantined and reported; scheduled local backups with a tested restore; offline use for everything stored. Security: encrypted key vault; no inbound network ports by default (local server binds to the machine); pinned dependencies reviewed before merging; exports checked for keys and personal details; assistant has read access to store and journal only, never the vault. Hardware needs are measured when the system exists.
@@ -77,11 +77,11 @@ Local-first so common actions never wait on the network: cached values appear at
 No brokerage connection, order routing or automated trading; no claim to match a Bloomberg Terminal's breadth, news wire or messaging network; no tick-level data or paid real-time exchange feeds; no social or sentiment feeds as signals; no hosted service for others unless the license question is resolved; no mobile app beyond the read-only view; no treasury or bank features.
 
 ## 15. Open questions
-- Which free providers cover fundamentals and estimates for US and Argentine stocks, and under what terms.
+- Which free providers cover fundamentals and estimates for US stocks and for the user's local market (Argentina is the first one covered), and under what terms.
 - Whether the Workspace-style interface can be built on or must be written separately.
-- Argentine instruments, parallel exchange rate and inflation-adjusted returns.
-- Owner's computer and operating system.
-- Resume project or daily tool (decides how much interface polish is worth it).
+- How to treat instruments in the user's local market. For Argentina, the first market covered: CEDEARs, the official and parallel dollar rates, and inflation-adjusted returns.
+- The owner's computer and operating system (decides hardware needs and packaging).
+- Whether the owner treats it as a portfolio piece or a daily tool (decides how much interface polish is worth it).
 
 ## 16. Definition of done
 1. One install on a fresh machine reaches the morning screen with cached sample data.
