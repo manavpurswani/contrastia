@@ -57,6 +57,7 @@ export function Security({ status }: ViewProps) {
   const [range, setRange] = useState<Range>("1Y");
   const [prov, setProv] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
+  const [exportAsk, setExportAsk] = useState<string[] | null>(null);
 
   const s = sec.data;
   const primary = prov ?? s?.prices.primary ?? null;
@@ -80,6 +81,26 @@ export function Security({ status }: ViewProps) {
     finally { setFetching(false); }
   };
 
+  const exportIds = (): string[] => {
+    const ids: string[] = [];
+    if (s?.prices.last) ids.push(s.prices.last.id);
+    fund.data?.ratios.forEach((r) => r.record && ids.push(r.record.id));
+    fund.data?.rows.forEach((r) => Object.values(r.cells).forEach((c) => ids.push(c.id)));
+    return ids;
+  };
+  const doExport = async (confirm: boolean) => {
+    try {
+      const r = await post<{ needs_confirmation?: boolean; restricted_providers?: string[]; records?: unknown[] }>("/api/export", { view: "security", params: { ticker: tk, as_of: asOf, freq }, record_ids: exportIds(), confirm });
+      if (r.needs_confirmation) { setExportAsk(r.restricted_providers ?? []); return; }
+      setExportAsk(null);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = `${tk}-${asOf ?? "latest"}.json`; a.click();
+      URL.revokeObjectURL(url);
+      say(`Saved ${r.records?.length ?? 0} records with their sources.`);
+    } catch (e) { say((e as Error).message); }
+  };
+
   const name = s?.meta.name ?? s?.meta.title ?? fund.data?.name ?? "";
   const nothing = s && !s.prices.providers.length && !fund.data?.has_data;
 
@@ -99,9 +120,17 @@ export function Security({ status }: ViewProps) {
             <button className="btn sm" type="button" onClick={() => go("valuation", tk)}>Valuation <kbd>3</kbd></button>
             <button className="btn sm" type="button" onClick={() => { setTrade({ subject: tk, side: "buy", quantity: 0 }); go("portfolio"); }}>Paper trade</button>
             <button className="btn sm" type="button" onClick={() => { setNoteSeed({ kind: "note", subject: tk }); go("journal"); }}>Note</button>
+            <button className="btn sm" type="button" onClick={() => doExport(false)}>Export</button>
           </span>
         </div>
         <ErrorBox error={sec.error} onRetry={sec.reload} />
+        {exportAsk ? (
+          <div className="panel-note" role="alert" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", color: "var(--warn)" }}>
+            <span>This export includes data from {exportAsk.join(", ")}, whose terms do not allow passing it on. Keep the file on this computer.</span>
+            <button className="btn sm" type="button" onClick={() => doExport(true)}>Export for my own use</button>
+            <button className="btn sm" type="button" onClick={() => setExportAsk(null)}>Cancel</button>
+          </div>
+        ) : null}
         {nothing ? (
           <div className="panel-note" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <span>Nothing stored for {tk} yet.</span>

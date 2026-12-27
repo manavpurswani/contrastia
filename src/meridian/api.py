@@ -257,7 +257,10 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
 
     @api.post("/api/export")
     def export(payload: dict = Body(...)):
-        return A().export(payload.get("view", "?"), payload.get("params") or {}, list(payload.get("record_ids") or [])[:20000], bool(payload.get("confirm")))
+        try:
+            return A().export(payload.get("view", "?"), payload.get("params") or {}, list(payload.get("record_ids") or [])[:20000], bool(payload.get("confirm")))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
 
     @api.post("/api/quarantine/{provider}/release")
     def release(provider: str):
