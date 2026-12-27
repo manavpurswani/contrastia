@@ -31,6 +31,40 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run build
+  ui:
+    # Persona missions (keyboard, skeptic, student, CFA, phone, es-AR, reduced motion, axe, zoom)
+    # against the invented sample workspace, in headless Chromium.
+    runs-on: ubuntu-latest
+    needs: [python, web]
+    env:
+      CONTRASTIA_VAULT_BACKEND: file
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv python install 3.12
+      - run: uv sync --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Start the sample server
+        run: |
+          nohup uv run contrastia serve --sample --port 4482 > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4482/api/status > /dev/null && exit 0; sleep 1; done
+          cat server.log; exit 1
+      - run: node tests/ui.mjs http://127.0.0.1:4482
+        working-directory: web
+      - if: failure()
+        run: cat server.log
   secrets:
     runs-on: ubuntu-latest
     steps:

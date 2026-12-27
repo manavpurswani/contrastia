@@ -186,6 +186,23 @@ for (const theme of ["light", "dark"]) {
   }, { theme, bypassCSP: true });
 }
 
+// Data skeptic on the engine panels: a pooled label lists every rule, and every cross-check passes
+await mission("skeptic: a pooled idea shows each rule and its ledger checks", async (p, notes) => {
+  await p.goto(base + "/#/research", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: /ALDR\.S/ }).first().click();
+  const panel = p.locator("section[aria-labelledby='r-check-h']");
+  await panel.locator("text=Rule R-field-2").waitFor();
+  const rules = await panel.locator("h3", { hasText: /^Rule / }).count();
+  expect(rules === 2, `expected 2 rule cards, saw ${rules}`);
+  expect(await panel.locator("text=pools its rules").count() === 1, "the pooling note is missing");
+  const crosses = await panel.locator(".checks .no").count();
+  const ticks = await panel.locator(".checks .ok").count();
+  expect(crosses === 0 && ticks >= 8, `ticks ${ticks}, crosses ${crosses}`);
+  await p.getByRole("button", { name: /not evaluated 1/ }).click();
+  expect(await p.locator("section[aria-labelledby='r-ideas-h'] .list > li button.row-btn").count() === 1, "label filter did not narrow the list");
+  notes.push(`${ticks} checks passed`);
+});
+
 // 9. 200% zoom: still usable (approximated by a 720px-wide viewport at 2x text)
 await mission("200% zoom: content reflows without sideways scroll", async (p) => {
   await p.goto(base + "/#/morning", { waitUntil: "networkidle" });

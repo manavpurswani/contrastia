@@ -160,7 +160,7 @@ class App:
         engine = {"connected": False, "message": "The research engine is not connected. Everything else works without it."}
         if self.engine is not None:
             try:
-                h = self.engine.health()
+                h = self._engine("health", self.engine.health)
                 engine = {"connected": True, "name": h.get("name"), "fake": bool(h.get("fake")), "contract": h.get("contract"), "feeds": h.get("feeds", [])}
             except EngineError as e:
                 engine = {"connected": False, "message": f"The research engine did not answer: {e}"}
