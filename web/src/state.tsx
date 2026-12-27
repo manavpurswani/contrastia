@@ -34,13 +34,13 @@ function readHash(): { view: ViewId; ticker: string | null } {
 }
 
 function initialTheme(): Theme {
-  const s = localStorage.getItem("meridian.theme");
+  const s = localStorage.getItem("contrastia.theme");
   if (s === "light" || s === "dark") return s;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function initialLang(): Lang {
-  const s = localStorage.getItem("meridian.lang");
+  const s = localStorage.getItem("contrastia.lang");
   if (s === "en" || s === "es") return s;
   return navigator.language.toLowerCase().startsWith("es") ? "es" : "en";
 }
@@ -50,7 +50,7 @@ export function StateProvider({ children }: { children: ReactNode }) {
   const [lang, setLangS] = useState<Lang>(initialLang);
   const [theme, setThemeS] = useState<Theme>(initialTheme);
   const [view, setView] = useState<ViewId>(first.view);
-  const [ticker, setTickerS] = useState<string | null>(first.ticker ?? localStorage.getItem("meridian.ticker"));
+  const [ticker, setTickerS] = useState<string | null>(first.ticker ?? localStorage.getItem("contrastia.ticker"));
   const [asOf, setAsOf] = useState<string | null>(null);
   const [prov, openProv] = useState<string | null>(null);
   const [palette, setPaletteS] = useState(false);
@@ -70,11 +70,11 @@ export function StateProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("meridian.theme", theme);
+    localStorage.setItem("contrastia.theme", theme);
   }, [theme]);
   useEffect(() => {
     document.documentElement.lang = lang === "es" ? "es-AR" : "en";
-    localStorage.setItem("meridian.lang", lang);
+    localStorage.setItem("contrastia.lang", lang);
   }, [lang]);
 
   useEffect(() => {
@@ -95,7 +95,7 @@ export function StateProvider({ children }: { children: ReactNode }) {
   const setTicker = useCallback((tk: string) => {
     const clean = tk.toUpperCase();
     setTickerS(clean);
-    localStorage.setItem("meridian.ticker", clean);
+    localStorage.setItem("contrastia.ticker", clean);
   }, []);
   const go = useCallback((v: ViewId, tk?: string) => {
     if (tk) setTicker(tk);

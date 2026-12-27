@@ -3,7 +3,6 @@
 export type Lang = "en" | "es";
 
 const en = {
-  workingName: "working name",
   commandHint: "Type a ticker or a command",
   views: {
     morning: "Morning", security: "Security", valuation: "Valuation", portfolio: "Paper books",
@@ -60,7 +59,6 @@ const en = {
 type Dict = typeof en;
 
 const es: Dict = {
-  workingName: "nombre provisorio",
   commandHint: "Escribí un ticker o un comando",
   views: {
     morning: "Mañana", security: "Empresa", valuation: "Valuación", portfolio: "Carteras de práctica",

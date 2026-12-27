@@ -4,10 +4,10 @@ import json
 import httpx
 import pytest
 
-from meridian.connectors.ar import BcraConnector, BluelyticsConnector, DatosGobArConnector, DolarApiConnector
-from meridian.connectors.us import AlphaVantageConnector, FredConnector, MassiveConnector, SecConnector
-from meridian.provenance import Record, Status, derived, redact
-from meridian.vault import Vault
+from contrastia.connectors.ar import BcraConnector, BluelyticsConnector, DatosGobArConnector, DolarApiConnector
+from contrastia.connectors.us import AlphaVantageConnector, FredConnector, MassiveConnector, SecConnector
+from contrastia.provenance import Record, Status, derived, redact
+from contrastia.vault import Vault
 
 
 def rec(value, period="2026-01-02", known="2026-01-02T00:00:00Z", provider="fred", status=Status.FRESH):
@@ -159,7 +159,7 @@ def test_rate_guard(store):
 
 
 def test_vault_roundtrip_and_ciphertext(tmp_path, monkeypatch):
-    monkeypatch.setenv("MERIDIAN_VAULT_BACKEND", "file")
+    monkeypatch.setenv("CONTRASTIA_VAULT_BACKEND", "file")
     env = tmp_path / ".env"
     env.write_text("FRED_API_KEY=abc123secret\nSEC_USER_AGENT=Example you@example.com\n")
     v = Vault(tmp_path / "vault.enc", tmp_path / "keys" / "vault.key")
@@ -168,13 +168,13 @@ def test_vault_roundtrip_and_ciphertext(tmp_path, monkeypatch):
     assert Vault(tmp_path / "vault.enc", tmp_path / "keys" / "vault.key").get("FRED_API_KEY") == "abc123secret"
     assert oct((tmp_path / "keys" / "vault.key").stat().st_mode & 0o777) == "0o600"
     assert {d["name"]: d["present"] for d in v.describe()}["MASSIVE_API_KEY"] is False
-    from meridian.vault import VaultError
+    from contrastia.vault import VaultError
     with pytest.raises(VaultError):
         Vault(tmp_path / "vault.enc", tmp_path / "other.key").get("FRED_API_KEY")
 
 
 def test_vault_key_lives_in_the_keychain_not_a_file(tmp_path, fake_keychain):
-    from meridian.vault import KEYRING_SERVICE
+    from contrastia.vault import KEYRING_SERVICE
 
     key_file = tmp_path / "keys" / "vault.key"
     v = Vault(tmp_path / "vault.enc", key_file)
@@ -190,10 +190,10 @@ def test_vault_key_lives_in_the_keychain_not_a_file(tmp_path, fake_keychain):
 
 def test_old_key_file_moves_into_the_keychain(tmp_path, monkeypatch, fake_keychain):
     key_file = tmp_path / "keys" / "vault.key"
-    monkeypatch.setenv("MERIDIAN_VAULT_BACKEND", "file")
+    monkeypatch.setenv("CONTRASTIA_VAULT_BACKEND", "file")
     Vault(tmp_path / "vault.enc", key_file).set("MASSIVE_API_KEY", "m-secret")
     assert key_file.exists()
-    monkeypatch.delenv("MERIDIAN_VAULT_BACKEND")
+    monkeypatch.delenv("CONTRASTIA_VAULT_BACKEND")
     v = Vault(tmp_path / "vault.enc", key_file)
     assert v.backend == "keyring" and not key_file.exists()
     assert v.get("MASSIVE_API_KEY") == "m-secret"
@@ -202,13 +202,13 @@ def test_old_key_file_moves_into_the_keychain(tmp_path, monkeypatch, fake_keycha
 def test_wrong_key_file_is_not_moved(tmp_path, monkeypatch, fake_keychain):
     from cryptography.fernet import Fernet
 
-    from meridian.vault import VaultError
+    from contrastia.vault import VaultError
 
-    monkeypatch.setenv("MERIDIAN_VAULT_BACKEND", "file")
+    monkeypatch.setenv("CONTRASTIA_VAULT_BACKEND", "file")
     Vault(tmp_path / "vault.enc", tmp_path / "a.key").set("FRED_API_KEY", "x")
     wrong = tmp_path / "b.key"
     wrong.write_bytes(Fernet.generate_key())
-    monkeypatch.delenv("MERIDIAN_VAULT_BACKEND")
+    monkeypatch.delenv("CONTRASTIA_VAULT_BACKEND")
     with pytest.raises(VaultError):
         Vault(tmp_path / "vault.enc", wrong)
     assert wrong.exists() and fake_keychain.items == {}
@@ -218,21 +218,45 @@ def test_no_keychain_falls_back_to_the_file(tmp_path, monkeypatch):
     import keyring
     from keyring.backends import fail
 
-    from meridian.vault import VaultError
+    from contrastia.vault import VaultError
 
     keyring.set_keyring(fail.Keyring())
     v = Vault(tmp_path / "vault.enc", tmp_path / "vault.key")
     assert v.backend == "file" and (tmp_path / "vault.key").exists()
-    monkeypatch.setenv("MERIDIAN_VAULT_BACKEND", "keyring")
+    monkeypatch.setenv("CONTRASTIA_VAULT_BACKEND", "keyring")
     with pytest.raises(VaultError):
         Vault(tmp_path / "vault2.enc", tmp_path / "vault2.key")
 
 
 def test_vault_without_its_key_says_so(tmp_path, fake_keychain):
-    from meridian.vault import VaultError
+    from contrastia.vault import VaultError
 
     v = Vault(tmp_path / "vault.enc", tmp_path / "vault.key")
     v.set("FRED_API_KEY", "x")
     fake_keychain.items.clear()
     with pytest.raises(VaultError, match="neither the keychain nor the key file"):
         Vault(tmp_path / "vault.enc", tmp_path / "vault.key")
+
+
+def test_old_env_names_still_work_with_a_warning(tmp_path, monkeypatch):
+    from contrastia.config import load_settings
+
+    monkeypatch.delenv("CONTRASTIA_ENGINE_URL", raising=False)
+    monkeypatch.setenv("MERIDIAN_ENGINE_URL", "http://127.0.0.1:4489")
+    with pytest.warns(FutureWarning, match="CONTRASTIA_ENGINE_URL"):
+        s = load_settings("sample", tmp_path)
+    assert s.engine_url == "http://127.0.0.1:4489"
+    monkeypatch.setenv("CONTRASTIA_ENGINE_URL", "http://127.0.0.1:4488")
+    assert load_settings("sample", tmp_path).engine_url == "http://127.0.0.1:4488"
+
+
+def test_old_database_file_is_moved_once(tmp_path):
+    from contrastia.config import load_settings
+
+    ws = tmp_path / "live"
+    ws.mkdir()
+    (ws / "meridian.db").write_bytes(b"old")
+    (ws / "meridian.db-wal").write_bytes(b"wal")
+    s = load_settings("live", tmp_path)
+    assert s.db_path.read_bytes() == b"old" and (ws / "contrastia.db-wal").exists()
+    assert not (ws / "meridian.db").exists()

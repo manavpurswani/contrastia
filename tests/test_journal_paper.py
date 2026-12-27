@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from meridian.journal import Journal, JournalError
-from meridian.paper import Books, GuardrailError
-from meridian.provenance import Record, Status
+from contrastia.journal import Journal, JournalError
+from contrastia.paper import Books, GuardrailError
+from contrastia.provenance import Record, Status
 
 
 def close(subject, period, value, status=Status.FRESH, provider="massive"):
@@ -153,7 +153,7 @@ def test_notional_fixed_golive_locked_and_mandate_logged(env):
 
 def test_no_broker_code_paths():
     import pathlib
-    src = pathlib.Path(__file__).resolve().parents[1] / "src" / "meridian"
+    src = pathlib.Path(__file__).resolve().parents[1] / "src" / "contrastia"
     text = " ".join(p.read_text().lower() for p in src.rglob("*.py"))
     for word in ("alpaca", "ibkr", "interactive brokers", "place_order", "submit_order", "send_order"):
         assert word not in text

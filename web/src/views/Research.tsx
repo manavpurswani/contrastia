@@ -20,7 +20,7 @@ export function Research(_: ViewProps) {
   if (!d) return <Panel title="Research"><Skeleton rows={8} /></Panel>;
   if (!d.connected) {
     return (
-      <Panel title="Research engine" note="Set MERIDIAN_ENGINE_URL to a local engine address to connect it. See docs/ENGINE-CONTRACT.md.">
+      <Panel title="Research engine" note="Set CONTRASTIA_ENGINE_URL to a local engine address to connect it. See docs/ENGINE-CONTRACT.md.">
         <div className="empty">{d.message ?? "The research engine is not connected. Everything else works without it."}</div>
       </Panel>
     );

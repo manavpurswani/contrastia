@@ -18,7 +18,7 @@ from .paper import GuardrailError
 from .provenance import iso, utcnow
 
 WEB_DIST = REPO_ROOT / "web" / "dist"
-WRITE_HEADER = "x-meridian"
+WRITE_HEADER = "x-contrastia"
 
 
 def allowed_hosts(port: int) -> set[str]:
@@ -40,7 +40,7 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
                 state["app"] = App(load_settings())
             return state["app"]
 
-    api = FastAPI(title="Meridian local API", docs_url=None, redoc_url=None, openapi_url=None)
+    api = FastAPI(title="Contrastia local API", docs_url=None, redoc_url=None, openapi_url=None)
     hosts = allowed_hosts(port)
 
     @api.middleware("http")
@@ -52,7 +52,7 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
         if origin and origin.split("://", 1)[-1].lower() not in hosts:
             return JSONResponse({"detail": "Cross-site request refused."}, status_code=403)
         if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get(WRITE_HEADER) != "1":
-            return JSONResponse({"detail": "Writes need the X-Meridian header."}, status_code=403)
+            return JSONResponse({"detail": "Writes need the X-Contrastia header."}, status_code=403)
         resp = await call_next(request)
         resp.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api") else resp.headers.get("Cache-Control", "no-cache")
         resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -292,7 +292,7 @@ def serve(port: int = API_PORT, workspace: str | None = None) -> None:
     import uvicorn
 
     if workspace:
-        os.environ["MERIDIAN_WORKSPACE"] = workspace
+        os.environ["CONTRASTIA_WORKSPACE"] = workspace
     app = App(load_settings(workspace))
     imported = app.vault.import_env(Path(REPO_ROOT / ".env"))
     if imported:

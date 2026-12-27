@@ -1,7 +1,7 @@
 /*
  * Command bar. Structure and keyboard behaviour adapted from "Command Palette" by
  * PrequelUI Animate (MIT), found on 21st.dev (https://21st.dev/@infiniterraetincelle/components/command-palette).
- * Restyled to Meridian's tokens, no backdrop blur, no open animation (it is opened from the
+ * Restyled to Contrastia's tokens, no backdrop blur, no open animation (it is opened from the
  * keyboard many times a day), and wired to
  * live ticker search and terminal commands.
  */

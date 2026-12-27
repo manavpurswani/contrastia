@@ -69,7 +69,7 @@ export function Sources({ status, reloadStatus }: ViewProps) {
         <table className="t">
           <tbody>{status.keys.map((k) => <tr key={k.name}><td className="mono">{k.name}</td><td>{k.provider}</td><td>{k.present ? <span className="ok">stored</span> : <span className="muted">not set</span>}</td></tr>)}</tbody>
         </table>
-        <div className="panel-note">Add or change a key from a terminal: <span className="mono">uv run meridian vault set NAME</span></div>
+        <div className="panel-note">Add or change a key from a terminal: <span className="mono">uv run contrastia vault set NAME</span></div>
       </Panel>
 
       <Panel title="This workspace" id="ws">

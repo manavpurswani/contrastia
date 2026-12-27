@@ -1,5 +1,5 @@
 [project]
-name = "meridian"
+name = "contrastia"
 version = "0.1.0"
 description = "A local market research terminal on the Open Data Platform: provenance on every number, paper trading only."
 license = "Apache-2.0"
@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
-meridian = "meridian.cli:main"
+contrastia = "contrastia.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]

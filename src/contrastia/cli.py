@@ -1,4 +1,4 @@
-"""Command line: `meridian serve`, `meridian vault ...`, `meridian refresh`, `meridian purge`."""
+"""Command line: `contrastia serve`, `contrastia vault ...`, `contrastia refresh`, `contrastia purge`."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .config import API_PORT, REPO_ROOT, load_settings
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="meridian", description="Local market research terminal (paper only).")
+    p = argparse.ArgumentParser(prog="contrastia", description="Local market research terminal (paper only).")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("serve", help="start the terminal on 127.0.0.1")
     s.add_argument("--port", type=int, default=API_PORT)
@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
         from .api import serve
 
         ws = "sample" if a.sample else None
-        print(f"Meridian on http://127.0.0.1:{a.port}  (workspace: {ws or load_settings().workspace}; Ctrl+C stops it)")
+        print(f"Contrastia on http://127.0.0.1:{a.port}  (workspace: {ws or load_settings().workspace}; Ctrl+C stops it)")
         serve(a.port, ws)
         return 0
 

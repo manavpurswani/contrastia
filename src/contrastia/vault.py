@@ -2,13 +2,13 @@
 
 Keys are stored in ``data/vault.enc`` encrypted with Fernet (AES-128-CBC + HMAC-SHA256).
 The encryption key comes from, in order:
-  1. ``MERIDIAN_VAULT_PASSPHRASE`` (scrypt-derived; nothing written anywhere), or
+  1. ``CONTRASTIA_VAULT_PASSPHRASE`` (scrypt-derived; nothing written anywhere), or
   2. the operating system's keychain through ``keyring`` (macOS Keychain, Windows Credential
-     Locker, Secret Service on Linux), under the service ``meridian-terminal``, or
+     Locker, Secret Service on Linux), under the service ``contrastia``, or
   3. where no keychain is usable, a random key file (default ``.secrets/vault.key``, mode 0600,
      gitignored, outside ``data/`` so a copy of the data folder does not carry its key).
 
-``MERIDIAN_VAULT_BACKEND=file`` forces the key file; ``keyring`` refuses to fall back.
+``CONTRASTIA_VAULT_BACKEND=file`` forces the key file; ``keyring`` refuses to fall back.
 A key file left from an older version is moved into the keychain the first time the keychain
 works: written, read back, checked against the vault, and only then deleted.
 
@@ -27,6 +27,8 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
+from .config import env
+
 KNOWN_KEYS = {
     "FRED_API_KEY": "fred",
     "SEC_USER_AGENT": "sec",
@@ -34,8 +36,9 @@ KNOWN_KEYS = {
     "ALPHAVANTAGE_API_KEY": "alphavantage",
 }
 
+# Kept from the project's old name (Meridian): changing it would lock out vaults opened by passphrase.
 _SALT = b"meridian-terminal-vault-v1"
-KEYRING_SERVICE = "meridian-terminal"
+KEYRING_SERVICE = "contrastia"
 
 
 def _usable_keyring():
@@ -72,17 +75,17 @@ class Vault:
         return "vault-" + hashlib.sha256(str(self.path.resolve()).encode()).hexdigest()[:16]
 
     def _load_key(self) -> bytes:
-        phrase = os.environ.get("MERIDIAN_VAULT_PASSPHRASE")
+        phrase = env("VAULT_PASSPHRASE")
         if phrase:
             self.backend = "passphrase"
             kdf = Scrypt(salt=_SALT, length=32, n=2**15, r=8, p=1)
             return base64.urlsafe_b64encode(kdf.derive(phrase.encode()))
-        choice = os.environ.get("MERIDIAN_VAULT_BACKEND", "auto").lower()
+        choice = (env("VAULT_BACKEND") or "auto").lower()
         if choice not in ("auto", "keyring", "file"):
-            raise VaultError("MERIDIAN_VAULT_BACKEND is auto, keyring or file.")
+            raise VaultError("CONTRASTIA_VAULT_BACKEND is auto, keyring or file.")
         kr = None if choice == "file" else _usable_keyring()
         if kr is None and choice == "keyring":
-            raise VaultError("No usable keychain on this system, and MERIDIAN_VAULT_BACKEND=keyring.")
+            raise VaultError("No usable keychain on this system, and CONTRASTIA_VAULT_BACKEND=keyring.")
         if kr is not None:
             return self._keyring_key(kr)
         return self._file_key()

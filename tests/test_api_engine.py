@@ -3,19 +3,19 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from meridian.api import create_app
-from meridian.app import App
-from meridian.config import load_settings
-from meridian.engine.contract import EngineError, HttpEngine
-from meridian.engine.fake import FakeEngine
-from meridian.engine.verify import verify_chain
+from contrastia.api import create_app
+from contrastia.app import App
+from contrastia.config import load_settings
+from contrastia.engine.contract import EngineError, HttpEngine
+from contrastia.engine.fake import FakeEngine
+from contrastia.engine.verify import verify_chain
 
 
 @pytest.fixture(scope="module")
 def sample_app(tmp_path_factory):
     d = tmp_path_factory.mktemp("ws")
     import os
-    os.environ["MERIDIAN_VAULT_KEY_FILE"] = str(d / "vault.key")
+    os.environ["CONTRASTIA_VAULT_KEY_FILE"] = str(d / "vault.key")
     return App(load_settings("sample", d))
 
 
@@ -24,7 +24,7 @@ def client(sample_app):
     return TestClient(create_app(sample_app, 4480), base_url="http://127.0.0.1:4480")
 
 
-W = {"X-Meridian": "1"}
+W = {"X-Contrastia": "1"}
 
 
 def test_host_origin_and_write_header(client):
@@ -89,7 +89,7 @@ def test_trade_guardrail_returns_409(client):
 
 
 def test_export_asks_before_restricted_and_never_has_keys(sample_app):
-    from meridian.provenance import Record
+    from contrastia.provenance import Record
     r = Record("X", "close", "2026-01-02", 1.0, "USD", "massive", "t", "req", "2026-01-02T00:00:00Z", "2026-01-02T00:00:00Z")
     sample_app.store.add_records([r])
     out = sample_app.export("security", {}, [r.id])

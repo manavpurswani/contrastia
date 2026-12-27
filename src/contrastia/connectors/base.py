@@ -45,8 +45,8 @@ def pkg_version(name: str) -> str:
         return "unknown"
 
 
-def meridian_version() -> str:
-    return pkg_version("meridian")
+def contrastia_version() -> str:
+    return pkg_version("contrastia")
 
 
 class Connector:
@@ -69,7 +69,7 @@ class Connector:
 
     @property
     def connector_name(self) -> str:
-        return f"meridian {meridian_version()} {type(self).__name__}"
+        return f"contrastia {contrastia_version()} {type(self).__name__}"
 
     # -- shared ------------------------------------------------------------
     def key(self) -> str:

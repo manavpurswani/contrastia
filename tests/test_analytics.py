@@ -2,8 +2,8 @@ import math
 
 import pytest
 
-from meridian.analytics import dcf
-from meridian.analytics import returns as R
+from contrastia.analytics import dcf
+from contrastia.analytics import returns as R
 
 
 def approx(a, b, tol=1e-9):

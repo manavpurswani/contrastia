@@ -1,4 +1,4 @@
-# Meridian (working name)
+# Contrastia
 
 A local research terminal for US and Argentine markets. It runs on your own computer, keeps
 every number it shows tied to where it came from, and trades on paper only.
@@ -51,13 +51,15 @@ Needs Python 3.12 with [uv](https://docs.astral.sh/uv/) and Node 20.19 or newer.
 ```sh
 uv sync
 cd web && npm ci && npm run build && cd ..
-uv run meridian serve --sample     # invented sample data, nothing is fetched
+uv run contrastia serve --sample     # invented sample data, nothing is fetched
 ```
 
 Open http://127.0.0.1:4480. The server only listens on this computer.
 
 For real data, put keys in `.env` (see `.env.example`); on start they move into an encrypted
-vault (`data/vault.enc`) and only their names are ever printed:
+vault (`data/vault.enc`), whose key is kept in the system keychain (macOS Keychain, Windows
+Credential Locker or Secret Service; a `0600` key file where there is none), and only their
+names are ever printed:
 
 - `FRED_API_KEY`: free from FRED.
 - `SEC_USER_AGENT`: a name and email, which SEC EDGAR requires.
@@ -67,15 +69,18 @@ vault (`data/vault.enc`) and only their names are ever printed:
 Argentine sources (BCRA, Bluelytics, DolarApi, datos.gob.ar) need no key.
 
 ```sh
-uv run meridian serve                 # your own data
-uv run meridian refresh --ticker AAPL # fetch from the command line
-uv run meridian vault list            # key names, never values
-uv run meridian purge massive         # delete everything one source supplied
+uv run contrastia serve                  # your own data
+uv run contrastia refresh --ticker AAPL  # fetch from the command line
+uv run contrastia vault list             # key names, never values
+uv run contrastia purge massive          # delete everything one source supplied
 ```
+
+The project was called Meridian until 2026-12-27. Old `MERIDIAN_*` settings still work, with a
+warning, until the next release.
 
 ## Sources and their terms
 
-Every source has an entry in `src/meridian/providers.yaml` with its terms, limits and the
+Every source has an entry in `src/contrastia/providers.yaml` with its terms, limits and the
 date they were read, including the sources that were considered and rejected and why. Fetched
 data stays in `data/` and is never committed. Some sources allow personal use only; export
 warns before writing anything you may not pass on.

@@ -11,7 +11,7 @@ import yaml
 
 @lru_cache(maxsize=1)
 def load_register() -> list[dict]:
-    text = (files("meridian") / "providers.yaml").read_text(encoding="utf-8")
+    text = (files("contrastia") / "providers.yaml").read_text(encoding="utf-8")
     entries = yaml.safe_load(text)
     for e in entries:
         e.setdefault("limits", {})

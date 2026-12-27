@@ -9,7 +9,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 4481,
     strictPort: true,
-    proxy: { "/api": { target: `http://127.0.0.1:${process.env.MERIDIAN_PORT ?? 4480}`, changeOrigin: true } },
+    proxy: { "/api": { target: `http://127.0.0.1:${process.env.CONTRASTIA_PORT ?? 4480}`, changeOrigin: true } },
   },
   build: { outDir: "dist", sourcemap: false, chunkSizeWarningLimit: 600 },
 });

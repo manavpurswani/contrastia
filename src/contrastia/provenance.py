@@ -162,7 +162,7 @@ def derived(
         value=value,
         unit=unit,
         provider="derived",
-        connector="meridian",
+        connector="contrastia",
         request=FORMULA_PREFIX + formula,
         retrieved_at=retrieved,
         known_at=known,

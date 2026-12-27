@@ -2,7 +2,7 @@ import keyring
 import pytest
 from keyring.backend import KeyringBackend
 
-from meridian.store import Store
+from contrastia.store import Store
 
 
 class MemoryKeyring(KeyringBackend):
@@ -29,8 +29,8 @@ def fake_keychain(monkeypatch):
     kr = MemoryKeyring()
     previous = keyring.get_keyring()
     keyring.set_keyring(kr)
-    monkeypatch.delenv("MERIDIAN_VAULT_BACKEND", raising=False)
-    monkeypatch.delenv("MERIDIAN_VAULT_PASSPHRASE", raising=False)
+    monkeypatch.delenv("CONTRASTIA_VAULT_BACKEND", raising=False)
+    monkeypatch.delenv("CONTRASTIA_VAULT_PASSPHRASE", raising=False)
     yield kr
     keyring.set_keyring(previous)
 

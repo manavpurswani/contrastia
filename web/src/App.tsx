@@ -62,8 +62,8 @@ export function App() {
       <div className="shell">
         <a href="#main" className="sr-only">Skip to content</a>
         <header className="topbar">
-          <div className="brand" title="Meridian is a working name">
-            <b>Meridian</b><span>{t.workingName}</span>
+          <div className="brand">
+            <b>Contrastia</b>
           </div>
           <button type="button" className="cmd-trigger" onClick={() => setPalette(true)} aria-keyshortcuts="Meta+K Control+K /">
             <span aria-hidden="true">›</span>

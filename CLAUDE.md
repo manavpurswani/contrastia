@@ -1,6 +1,6 @@
 # Market terminal: working context for Claude Code
 
-Working repo name: `meridian-terminal` (placeholder, owner has not confirmed it is free). Read `docs/VISION.md` for the full spec of the finished product. This file is the short version you load every session.
+Name: Contrastia (repo `contrastia`), chosen 2026-12-27 after the earlier working name was found taken. Read `docs/VISION.md` for the full spec of the finished product. This file is the short version you load every session.
 
 ## What this is
 A local-first market research workspace built on OpenBB's Open Data Platform (ODP). It is a personal research cockpit, not a Bloomberg clone: panels for securities, charts, fundamentals, valuation (DCF), portfolio analytics, macro and news, plus a research journal, a paper portfolio, and read-only panels showing the research engine's ideas, labels and evidence. Every number on screen traces to its source and retrieval time.
@@ -35,6 +35,6 @@ Start with the data layer and provenance records, then security page and chart p
 
 ## Unverified or open
 - The OpenBB product page also mentions a Workspace-style interface; whether that front end can be built on or must be rewritten is unknown.
-- Providers and their terms: see `src/meridian/providers.yaml` (the register). No free provider allows storing analyst estimates.
+- Providers and their terms: see `src/contrastia/providers.yaml` (the register). No free provider allows storing analyst estimates.
 - How to treat instruments in the user's local market. Argentina is the first market covered (BCRA rates, official and parallel dollar rates, CEDEARs, inflation-adjusted returns); those stay named as features.
 - Form: a local web app (Python 3.12 backend on 127.0.0.1, React front end). Desktop wrapper optional later.

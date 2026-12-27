@@ -1,4 +1,4 @@
-// Talks only to the local server that served this page. Writes carry the X-Meridian header,
+// Talks only to the local server that served this page. Writes carry the X-Contrastia header,
 // which the server requires, so another site cannot post to it from a browser.
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -38,7 +38,7 @@ export async function get<T>(path: string): Promise<T> {
   try {
     r = await fetch(path, { headers: { Accept: "application/json" } });
   } catch {
-    throw new ApiError(0, null, "The local server is not running. Start it with: uv run meridian serve");
+    throw new ApiError(0, null, "The local server is not running. Start it with: uv run contrastia serve");
   }
   return handle<T>(r);
 }
@@ -48,11 +48,11 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
   try {
     r = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Meridian": "1", Accept: "application/json" },
+      headers: { "Content-Type": "application/json", "X-Contrastia": "1", Accept: "application/json" },
       body: JSON.stringify(body ?? {}),
     });
   } catch {
-    throw new ApiError(0, null, "The local server is not running. Start it with: uv run meridian serve");
+    throw new ApiError(0, null, "The local server is not running. Start it with: uv run contrastia serve");
   }
   return handle<T>(r);
 }

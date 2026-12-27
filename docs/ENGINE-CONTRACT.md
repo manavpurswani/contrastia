@@ -5,14 +5,14 @@ file is what the engine must expose for the Research view and the idea cards to 
 terminal runs fully without the engine: every engine panel then says "not connected" and
 nothing else changes.
 
-Reference implementation of the reader: `src/meridian/engine/contract.py`.
-Invented stand-in used for building and tests: `src/meridian/engine/fake.py`.
-Ledger check done on the terminal side: `src/meridian/engine/verify.py`.
+Reference implementation of the reader: `src/contrastia/engine/contract.py`.
+Invented stand-in used for building and tests: `src/contrastia/engine/fake.py`.
+Ledger check done on the terminal side: `src/contrastia/engine/verify.py`.
 
 ## Rules the terminal enforces on itself
 
 - GET only. The client has no code path that sends POST, PUT, PATCH or DELETE.
-- Loopback only. `MERIDIAN_ENGINE_URL` must point at `localhost` or a loopback address,
+- Loopback only. `CONTRASTIA_ENGINE_URL` must point at `localhost` or a loopback address,
   otherwise the terminal refuses to connect.
 - Contract check. `GET /v1/health` must answer `"contract": "1"`. Anything else and the
   terminal shows the engine as not connected, with the version it saw.

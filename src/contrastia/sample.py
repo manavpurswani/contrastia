@@ -16,7 +16,7 @@ from .provenance import Record, Status
 END = date(2026, 12, 24)
 START = END - timedelta(days=730)
 RETRIEVED = "2026-12-24T22:00:00Z"
-CONNECTOR = "meridian sample generator v1"
+CONNECTOR = "contrastia sample generator v1"
 
 COMPANIES = {
     "ALDR.S": {"name": "Alder Robotics (invented)", "sector": "Technology", "country": "United States", "price": 84.0, "mu": 0.18, "vol": 0.34, "rev": 4200e6, "margin": 0.17, "shares": 310e6},

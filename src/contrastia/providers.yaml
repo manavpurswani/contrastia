@@ -125,7 +125,7 @@
     Free key, 5 requests a minute, end-of-day bars, 2 years back. Market Data Terms (updated
     2026-11-03): download, store and use for your own personal, non-business research only; no
     sharing or redistribution; no training, fine-tuning or distilling AI or machine-learning
-    models on it; when the licence ends, delete it within 30 days (run `meridian purge massive`).
+    models on it; when the licence ends, delete it within 30 days (run `contrastia purge massive`).
   redistribution: none
   limits: {per_minute: 5}
   max_age_hours: 30
