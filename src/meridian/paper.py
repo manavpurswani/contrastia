@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -53,6 +54,9 @@ CREATE TABLE IF NOT EXISTS golive_lock (book TEXT PRIMARY KEY, locked_at TEXT, h
 CREATE TRIGGER IF NOT EXISTS trades_no_delete BEFORE DELETE ON trades
 BEGIN SELECT RAISE(ABORT, 'paper trades cannot be deleted'); END;
 """
+
+
+MAX_QUANTITY = 1_000_000_000
 
 
 class GuardrailError(ValueError):
@@ -185,8 +189,8 @@ class Books:
         if side not in ("buy", "sell"):
             out.append(Check("side", False, "Side must be buy or sell."))
             return out
-        if quantity <= 0:
-            out.append(Check("quantity", False, "Quantity must be positive."))
+        if not (isinstance(quantity, (int, float)) and math.isfinite(quantity) and 0 < quantity <= MAX_QUANTITY):
+            out.append(Check("quantity", False, f"Quantity must be a positive number up to {MAX_QUANTITY:,.0f}."))
             return out
         thesis = self.journal.get(thesis_id) if thesis_id else None
         if side == "buy":

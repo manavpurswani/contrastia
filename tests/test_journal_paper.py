@@ -157,3 +157,11 @@ def test_no_broker_code_paths():
     text = " ".join(p.read_text().lower() for p in src.rglob("*.py"))
     for word in ("alpaca", "ibkr", "interactive brokers", "place_order", "submit_order", "send_order"):
         assert word not in text
+
+
+def test_odd_quantities_are_refused_before_anything_else(env):
+    _, _, b = env
+    for q in (-1, 0, float("nan"), float("inf"), 2e9):
+        checks = b.checks("p", "AAA", "buy", q, None, now=at("2026-12-22T22:00:00"))
+        assert checks[0].rule == "quantity" and not checks[0].ok
+    assert b.checks("p", "AAA", "short", 1, None, now=at("2026-12-22T22:00:00"))[0].rule == "side"
