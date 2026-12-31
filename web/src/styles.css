@@ -272,6 +272,7 @@ table.t tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 60%,
 .chart .line { fill: none; stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .chart .line2 { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .chart .flag { fill: var(--warn-h); }
+.chart .event { fill: var(--info-h); }
 .chart:focus-visible { outline-offset: 4px; }
 .tip { position: absolute; top: 4px; pointer-events: none; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 4px 7px; font-size: 12px; white-space: nowrap; }
 .spark { display: block; }

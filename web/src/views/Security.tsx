@@ -66,6 +66,7 @@ export function Security({ status }: ViewProps) {
   const others = (s?.prices.providers ?? []).filter((p) => p !== primary);
   const compare = others.length && s?.prices.series ? s.prices.series[others[0]] : undefined;
   const suspects = pts.filter((p) => p.status === "suspect").map((p) => p.period);
+  const filed = useMemo(() => (s?.filings.rows ?? []).filter((f) => f.filed).map((f) => ({ period: f.filed, label: `${f.form} filed ${f.filed}` })), [s]);
   const idea = ideas.data?.ideas.find((i) => i.subject === tk);
 
   if (!tk) return <Pick />;
@@ -152,12 +153,13 @@ export function Security({ status }: ViewProps) {
           {s?.prices.missing ? s.prices.missing + " " : ""}
           {compare ? `Dashed line: ${others[0]}, a second source, drawn where it has data. ` : ""}
           {s?.prices.disagreements?.length ? `${s.prices.disagreements.length} day(s) where sources disagree by more than 0.1%. ` : ""}
+          {filed.length ? "Triangles along the bottom mark filing dates; the readout names the form. " : ""}
           {suspects.length ? `${suspects.length} point(s) failed a sanity check (marked) and are left out of calculations. ` : ""}
           Daily closes, adjusted for splits and dividends where the source does so.
         </>}>
         <div className="panel-b">
           {sec.loading && !s ? <Skeleton rows={6} widths={["100%"]} /> : shown.length > 1 ? (
-            <LineChart points={shown} compare={compare} flags={suspects} label={`${tk} daily close, ${primary}`} />
+            <LineChart points={shown} compare={compare} flags={suspects} events={filed} label={`${tk} daily close, ${primary}`} />
           ) : <div className="empty">{t.noData}</div>}
         </div>
         {s?.prices.disagreements?.length ? (
