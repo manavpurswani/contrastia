@@ -4,7 +4,7 @@ import { useApp } from "../state";
 const KEYS_EN: [string, string][] = [
   ["Open the command bar", "⌘K  /  Ctrl K  /  /"],
   ["Start typing a ticker", "any letter"],
-  ["Switch view", "1 to 8"],
+  ["Switch view", "1 to 9"],
   ["Where a number comes from", "Enter on the number"],
   ["Close a card or dialog", "Esc"],
   ["Read a chart point by point", "← →  (Shift: 20 at a time)"],
@@ -16,7 +16,7 @@ const KEYS_EN: [string, string][] = [
 const KEYS_ES: [string, string][] = [
   ["Abrir la barra de comandos", "⌘K  /  Ctrl K  /  /"],
   ["Empezar a escribir un ticker", "cualquier letra"],
-  ["Cambiar de vista", "1 a 8"],
+  ["Cambiar de vista", "1 a 9"],
   ["De dónde sale un número", "Enter sobre el número"],
   ["Cerrar una tarjeta o diálogo", "Esc"],
   ["Leer un gráfico punto a punto", "← →  (Shift: de a 20)"],

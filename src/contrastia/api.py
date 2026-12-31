@@ -185,6 +185,14 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
             return {"connected": False, "records": []}
         return {"connected": True, "records": a.engine.evidence(entity=entity, place=place)}
 
+    @api.get("/api/screener")
+    def screener(as_of: str | None = None):
+        return A().screener(asof(as_of))
+
+    @api.get("/api/screens")
+    def screens():
+        return A().screens()
+
     @api.get("/api/layouts")
     def layouts():
         return A().layouts()
@@ -239,6 +247,17 @@ def create_app(app: App | None = None, port: int = API_PORT) -> FastAPI:
             return A().save_layout(payload)
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
+
+    @api.post("/api/screens")
+    def save_screen(payload: dict = Body(...)):
+        try:
+            return A().save_screen(payload)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+
+    @api.post("/api/screens/delete")
+    def delete_screen(payload: dict = Body(...)):
+        return {"removed": A().delete_screen(str(payload.get("name") or ""))}
 
     @api.post("/api/layouts/delete")
     def delete_layout(payload: dict = Body(...)):

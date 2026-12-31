@@ -6,7 +6,7 @@ const en = {
   commandHint: "Type a ticker or a command",
   views: {
     morning: "Morning", security: "Security", valuation: "Valuation", portfolio: "Paper books",
-    macro: "Macro and Argentina", journal: "Journal", research: "Research", sources: "Sources",
+    macro: "Macro and Argentina", journal: "Journal", research: "Research", screener: "Screener", sources: "Sources",
     privacy: "Your data", terms: "Terms",
   },
   notAdvice: "Research tool, not investment advice. Paper trading only: nothing here can place an order.",
@@ -62,7 +62,7 @@ const es: Dict = {
   commandHint: "Escribí un ticker o un comando",
   views: {
     morning: "Mañana", security: "Empresa", valuation: "Valuación", portfolio: "Carteras de práctica",
-    macro: "Macro y Argentina", journal: "Diario", research: "Investigación", sources: "Fuentes",
+    macro: "Macro y Argentina", journal: "Diario", research: "Investigación", screener: "Filtros", sources: "Fuentes",
     privacy: "Tus datos", terms: "Términos",
   },
   notAdvice: "Herramienta de investigación, no es asesoramiento financiero. Solo operaciones de práctica: acá no se puede enviar ninguna orden.",

@@ -15,6 +15,7 @@ import { Research } from "./views/Research";
 import { Security } from "./views/Security";
 import { Sources } from "./views/Sources";
 import { Valuation } from "./views/Valuation";
+import { Screener } from "./views/Screener";
 
 export interface StatusPayload {
   workspace: string; sample: boolean; version: string; records: number; vault_ok: boolean; vault_backend?: string | null;
@@ -55,7 +56,7 @@ export function App() {
   }, [palette, help, prov, go, setPalette, setHelp, theme, setTheme, lang, setLang]);
 
   const s = status.data;
-  const View = { morning: Morning, security: Security, valuation: Valuation, portfolio: Portfolio, macro: Macro, journal: Journal, research: Research, sources: Sources, privacy: Privacy, terms: Terms }[view];
+  const View = { morning: Morning, security: Security, valuation: Valuation, portfolio: Portfolio, macro: Macro, journal: Journal, research: Research, screener: Screener, sources: Sources, privacy: Privacy, terms: Terms }[view];
 
   return (
     <MotionConfig reducedMotion="user">

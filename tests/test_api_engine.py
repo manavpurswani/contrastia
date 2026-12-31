@@ -253,3 +253,33 @@ def test_layouts_save_replace_and_delete(tmp_path):
         with pytest.raises(ValueError):
             a.save_layout(bad)
     assert a.delete_layout("ALDER REVIEW") == 1 and a.layouts() == []
+
+
+def test_screener_rows_are_records_with_sources(tmp_path):
+    a = App(load_settings("sample", tmp_path), fake_engine=False)
+    out = a.screener()
+    by = {r["subject"]: r for r in out["rows"]}
+    assert "ALDR.S" in by and all(":" not in s for s in by)
+    aldr = by["ALDR.S"]
+    for key in ("price", "ret_1m", "ret_1y", "market_cap", "pe"):
+        cell = aldr["cells"].get(key)
+        assert cell and cell["id"] and a.provenance(cell["id"]), key
+    ret = a.record(aldr["cells"]["ret_1m"]["id"])
+    assert ret.provider == "derived" and len(ret.inputs) == 2
+    early = a.screener(as_of="2025-03-01")
+    e = {r["subject"]: r for r in early["rows"]}.get("ALDR.S")
+    assert e is None or "ret_1y" in e["missing"]
+
+
+def test_saved_screens_keep_every_version(tmp_path):
+    a = App(load_settings("sample", tmp_path), fake_engine=False)
+    a.save_screen({"name": "Cheap", "conditions": [{"column": "pe", "op": "<", "value": "15"}]})
+    s = a.save_screen({"name": "cheap", "conditions": [{"column": "pe", "op": "<", "value": 12}, {"column": "ret_1y", "op": ">", "value": 0}]})
+    assert s["name"] == "Cheap" and [v["version"] for v in s["versions"]] == [1, 2]
+    assert s["versions"][0]["conditions"][0]["value"] == 15.0
+    for bad in ({"name": "x", "conditions": [{"column": "__proto__", "op": "<", "value": 1}]},
+                {"name": "x", "conditions": [{"column": "pe", "op": "=", "value": 1}]},
+                {"name": "x", "conditions": [{"column": "pe", "op": "<", "value": "inf"}]}, {"name": "", "conditions": []}):
+        with pytest.raises(ValueError):
+            a.save_screen(bad)
+    assert a.delete_screen("CHEAP") == 1 and a.screens() == []

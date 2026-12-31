@@ -70,7 +70,21 @@ MAX_ALERTS = 100
 MAX_LAYOUTS = 40
 SUBJECT_RE = re.compile(r"^[A-Z0-9][A-Z0-9.:_\-]{0,39}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-LAYOUT_VIEWS = ("morning", "security", "valuation", "portfolio", "macro", "journal", "research", "sources")
+SCREEN_RETURNS = (("ret_1m", 21), ("ret_3m", 63), ("ret_1y", 252))
+SCREEN_RATIOS = ("market_cap", "pe", "ev_ebit", "fcf_yield", "operating_margin")
+SCREEN_COLUMNS = [
+    {"key": "price", "label": "Last close", "fmt": "num"},
+    {"key": "ret_1m", "label": "1 month", "fmt": "pct", "help": "Return over the last 21 trading days"},
+    {"key": "ret_3m", "label": "3 months", "fmt": "pct", "help": "Return over the last 63 trading days"},
+    {"key": "ret_1y", "label": "1 year", "fmt": "pct", "help": "Return over the last 252 trading days"},
+    {"key": "market_cap", "label": "Market cap", "fmt": "big", "help": "Price x shares outstanding"},
+    {"key": "pe", "label": "P/E", "fmt": "x", "help": "Price / diluted EPS of the last fiscal year"},
+    {"key": "ev_ebit", "label": "EV/EBIT", "fmt": "x", "help": "(Market cap + debt - cash) / operating income"},
+    {"key": "fcf_yield", "label": "FCF yield", "fmt": "pct", "help": "(Operating cash flow - capex) / market cap"},
+    {"key": "operating_margin", "label": "Op. margin", "fmt": "pct", "help": "Operating income / revenue, last fiscal year"},
+    {"key": "revenue_growth", "label": "Revenue growth", "fmt": "pct", "help": "Last fiscal year against the one before"},
+]
+LAYOUT_VIEWS = ("morning", "security", "valuation", "portfolio", "macro", "journal", "research", "screener", "sources")
 
 
 def alert_text(subject: str, kind: str, threshold: float, against: str | None) -> str:
@@ -684,6 +698,87 @@ class App:
             "ownership": {"missing": "Ownership data (13F filings) is not collected yet."},
             "journal": self.journal.list(subject=t, as_of=as_of, limit=20),
         }
+
+    # ---- screener ------------------------------------------------------
+    def screener(self, as_of: str | None = None) -> dict:
+        """Every stored security with the same columns, each one a record that opens its source."""
+        now = utcnow()
+        rows = []
+        for t in self.store.subjects():
+            if ":" in t:
+                continue
+            price_p = next((p for p in PRICE_PROVIDERS if p in self.store.providers_for(t, "close")), None)
+            closes = usable(self.store.series(t, "close", price_p, as_of=as_of)) if price_p else []
+            revs = usable(self.store.series(t, "revenue:12m", as_of=as_of))
+            if not closes and not revs:
+                continue
+            meta = self.store.kv_get(f"meta:{t}") or {}
+            cells: dict[str, dict | None] = {"price": rec_out(closes[-1], now) if closes else None}
+            missing: dict[str, str] = {}
+            for col, n in SCREEN_RETURNS:
+                if len(closes) > n:
+                    a, b = closes[-1], closes[-1 - n]
+                    r = derived(t, f"close:return_{n}d", a.period, a.value / b.value - 1, "fraction", f"return_{n}d@1", [a, b],
+                                f"close on {a.period} / close on {b.period} - 1, {n} trading days")
+                    cells[col] = rec_out(self.remember(r), now)
+                else:
+                    missing[col] = f"Needs {n + 1} daily closes; {len(closes)} stored."
+            if len(revs) >= 2 and revs[-2].value:
+                a, b = revs[-1], revs[-2]
+                r = derived(t, "revenue:growth", a.period, a.value / b.value - 1, "fraction", "revenue_growth@1", [a, b],
+                            f"revenue of the year to {a.period} / revenue of the year to {b.period} - 1")
+                cells["revenue_growth"] = rec_out(self.remember(r), now)
+            else:
+                missing["revenue_growth"] = "Needs two fiscal years of revenue."
+            for x in self.ratios(t, as_of):
+                if x["name"] in SCREEN_RATIOS:
+                    if x.get("record") and x["record"]["value"] is not None:
+                        cells[x["name"]] = x["record"]
+                    else:
+                        missing[x["name"]] = x.get("missing") or "Not computable (a zero input)."
+            rows.append({"subject": t, "name": meta.get("name") or self.company_name(t) or t, "sector": meta.get("sector"),
+                         "country": meta.get("country"), "cells": cells, "missing": missing})
+        return {"as_of": as_of, "columns": SCREEN_COLUMNS, "rows": rows,
+                "note": "Only securities stored on this computer are screened. Fetch a ticker to add it."}
+
+    def screens(self) -> list[dict]:
+        raw = self.store.kv_get("screens", [])
+        return raw if isinstance(raw, list) else []
+
+    def save_screen(self, payload: dict) -> dict:
+        name = " ".join(str(payload.get("name") or "").split())[:40]
+        if not name:
+            raise ValueError("Give the screen a name.")
+        conds = payload.get("conditions")
+        if not isinstance(conds, list) or len(conds) > 12:
+            raise ValueError("A screen has up to 12 conditions.")
+        keys = {c["key"] for c in SCREEN_COLUMNS}
+        clean = []
+        for c in conds:
+            if not isinstance(c, dict) or c.get("column") not in keys or c.get("op") not in (">", "<"):
+                raise ValueError("Each condition needs a column, > or <, and a number.")
+            try:
+                v = float(c.get("value"))
+            except (TypeError, ValueError):
+                raise ValueError("Each condition needs a number.") from None
+            if not math.isfinite(v):
+                raise ValueError("Each condition needs a finite number.")
+            clean.append({"column": c["column"], "op": c["op"], "value": v})
+        items = self.screens()
+        old = next((x for x in items if x["name"].lower() == name.lower()), None)
+        if old is None and len(items) >= MAX_LAYOUTS:
+            raise ValueError(f"There are already {MAX_LAYOUTS} screens. Remove one first.")
+        version = {"version": (old["versions"][-1]["version"] + 1) if old else 1, "conditions": clean, "saved_at": iso(utcnow())}
+        item = {"name": old["name"] if old else name, "versions": (old["versions"] if old else []) + [version]}
+        items = [x for x in items if x is not old] + [item]
+        self.store.kv_set("screens", sorted(items, key=lambda x: x["name"].lower()))
+        return item
+
+    def delete_screen(self, name: str) -> int:
+        items = self.screens()
+        kept = [x for x in items if x["name"].lower() != name.strip().lower()]
+        self.store.kv_set("screens", kept)
+        return len(items) - len(kept)
 
     # ---- valuation -----------------------------------------------------
     def dcf_defaults(self, ticker: str, as_of: str | None = None) -> dict:

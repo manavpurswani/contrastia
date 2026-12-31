@@ -24,7 +24,7 @@ interface Ctx {
 
 const C = createContext<Ctx | null>(null);
 
-const VIEW_IDS: ViewId[] = ["morning", "security", "valuation", "portfolio", "macro", "journal", "research", "sources", "privacy", "terms"];
+const VIEW_IDS: ViewId[] = ["morning", "security", "valuation", "portfolio", "macro", "journal", "research", "screener", "sources", "privacy", "terms"];
 
 function readHash(): { view: ViewId; ticker: string | null } {
   const parts = window.location.hash.replace(/^#\/?/, "").split("/");

@@ -61,7 +61,7 @@ await mission("keyboard: type a ticker, read a number's source, come back", asyn
   await p.waitForSelector("#prov-h", { state: "detached" });
   const back = await p.evaluate(() => document.activeElement?.textContent);
   expect(back === label, "focus should return to the number after closing the card");
-  for (const [k, v] of [["1", "morning"], ["4", "portfolio"], ["8", "sources"], ["3", "valuation"]]) {
+  for (const [k, v] of [["1", "morning"], ["4", "portfolio"], ["9", "sources"], ["8", "screener"], ["3", "valuation"]]) {
     await p.keyboard.press(k);
     await p.waitForFunction((v) => location.hash.startsWith("#/" + v), v);
   }
@@ -174,7 +174,7 @@ await mission("reduced motion: views render fully with no animation", async (p) 
 for (const theme of ["light", "dark"]) {
   await mission(`axe (${theme}): no serious or critical issues`, async (p, notes) => {
     const bad = [];
-    for (const v of ["morning", "security/ALDR.S", "valuation/ALDR.S", "portfolio", "macro", "journal", "research", "sources"]) {
+    for (const v of ["morning", "security/ALDR.S", "valuation/ALDR.S", "portfolio", "macro", "journal", "research", "screener", "privacy", "sources"]) {
       await p.goto(base + "/#/" + v, { waitUntil: "networkidle" });
       await p.waitForTimeout(300);
       await p.addScriptTag({ content: axeSrc });
@@ -182,7 +182,7 @@ for (const theme of ["light", "dark"]) {
       for (const x of r.violations) if (["serious", "critical"].includes(x.impact)) bad.push(`${v}: ${x.id} (${x.nodes.length}) ${x.nodes[0]?.target?.join(" ")}`);
     }
     expect(bad.length === 0, bad.slice(0, 8).join(" | "));
-    notes.push("8 views scanned");
+    notes.push("10 views scanned");
   }, { theme, bypassCSP: true });
 }
 
@@ -241,12 +241,53 @@ await mission("analyst: write an alert, see whether it is met, remove it", async
   notes.push(`${before} sample alerts kept`);
 });
 
+await mission("analyst: screen the stored universe, sort it, save the screen as two versions", async (p, notes) => {
+  await p.goto(base + "/#/screener", { waitUntil: "networkidle" });
+  const panel = p.locator("section[aria-labelledby='screen-h']");
+  await panel.locator("tbody tr").first().waitFor();
+  const total = await panel.locator("tbody tr").count();
+  expect(total >= 5, `expected the sample universe, saw ${total} rows`);
+  await panel.locator("select").first().selectOption("ret_1y");
+  await panel.locator("select").nth(1).selectOption(">");
+  await p.fill("#screen-value", "0");
+  await panel.getByRole("button", { name: "Add condition" }).click();
+  const kept = await panel.locator("tbody tr").count();
+  expect(kept < total, `a 1-year return above 0% should drop some rows (${kept} of ${total})`);
+  await panel.getByRole("button", { name: /^P\/E/ }).click();
+  const th = panel.locator("th", { has: p.getByRole("button", { name: /^P\/E/ }) });
+  expect(["ascending", "descending"].includes(await th.getAttribute("aria-sort")), "sorted column should say so");
+  await panel.locator("tbody .num").first().click();
+  await p.waitForSelector("#prov-h");
+  await p.keyboard.press("Escape");
+  const saved = p.locator("section[aria-labelledby='screens-h']");
+  await saved.getByLabel("Name").fill("Up over a year");
+  await saved.getByRole("button", { name: "Save screen" }).click();
+  await p.waitForSelector("text=saved as version 1");
+  await saved.getByRole("button", { name: "Save screen" }).click();
+  await p.waitForSelector("text=saved as version 2");
+  await saved.getByRole("button", { name: "Remove screen Up over a year" }).click();
+  await saved.locator("text=No saved screens yet.").waitFor();
+  notes.push(`${kept} of ${total} kept`);
+});
+
 // 9. 200% zoom: still usable (approximated by a 720px-wide viewport at 2x text)
 await mission("200% zoom: content reflows without sideways scroll", async (p) => {
-  await p.goto(base + "/#/morning", { waitUntil: "networkidle" });
-  const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(over <= 1, `scrolls sideways by ${over}px`);
+  for (const v of ["morning", "security/ALDR.S", "valuation/ALDR.S", "portfolio", "macro", "journal", "research", "screener", "sources"]) {
+    await p.goto(base + "/#/" + v, { waitUntil: "networkidle" });
+    await p.waitForTimeout(200);
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over <= 1, `${v} scrolls sideways by ${over}px`);
+  }
 }, { viewport: { width: 720, height: 450 } });
+
+await mission("phone: no view scrolls sideways", async (p) => {
+  for (const v of ["morning", "security/ALDR.S", "valuation/ALDR.S", "portfolio", "macro", "journal", "research", "screener", "sources"]) {
+    await p.goto(base + "/#/" + v, { waitUntil: "networkidle" });
+    await p.waitForTimeout(200);
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over <= 1, `${v} scrolls sideways by ${over}px`);
+  }
+}, { viewport: { width: 390, height: 844 } });
 
 console.log(results.join("\n"));
 process.exit(failed ? 1 : 0);

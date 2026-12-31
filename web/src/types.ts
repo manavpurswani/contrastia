@@ -13,7 +13,7 @@ export interface Rec {
   versions?: number;
 }
 
-export type ViewId = "morning" | "security" | "valuation" | "portfolio" | "macro" | "journal" | "research" | "sources" | "privacy" | "terms";
+export type ViewId = "morning" | "security" | "valuation" | "portfolio" | "macro" | "journal" | "research" | "screener" | "sources" | "privacy" | "terms";
 
 export const VIEWS: { id: ViewId; key: string }[] = [
   { id: "morning", key: "1" },
@@ -23,5 +23,6 @@ export const VIEWS: { id: ViewId; key: string }[] = [
   { id: "macro", key: "5" },
   { id: "journal", key: "6" },
   { id: "research", key: "7" },
-  { id: "sources", key: "8" },
+  { id: "screener", key: "8" },
+  { id: "sources", key: "9" },
 ];

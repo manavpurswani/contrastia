@@ -11,9 +11,10 @@ send an order.
 
 ## What it does
 
-- **Morning screen.** US indices, yields, oil, the dollar, and the Argentine official, blue,
-  MEP and CCL rates with monthly inflation. Below it: what changed since the last close (big
-  moves, stale or suspect data, reviews due, positions past their loss limit, engine labels).
+- **Morning screen.** US indices, yields, oil, gold (World Bank monthly average), the dollar,
+  and the Argentine official, blue, MEP and CCL rates with monthly inflation. Below it: what
+  changed since the last close (big moves, stale or suspect data, reviews due, positions past
+  their loss limit, engine labels) and your own alerts, each shown as met or not met.
 - **Provenance on every number.** Press Enter on any number (or click it) to see the source,
   the exact request (keys redacted), when it was fetched, when it was known, the formula and
   inputs if it was calculated here, earlier versions if the source restated it, and the
@@ -28,12 +29,17 @@ send an order.
   with costs, guardrails (thesis first, cooling off, position and sector limits, no stale or
   suspect prices, drawdown pause, loss review), go-live criteria locked at the first trade,
   and risk and attribution with the formulas shown.
+- **Screener.** Every security stored on this computer with returns, market cap, P/E, EV/EBIT,
+  free cash flow yield, margin and revenue growth, each cell opening its inputs. Filter, sort,
+  and save screens; saving under the same name keeps every earlier version.
 - **Journal.** Notes, theses (a claim plus what would prove it wrong) and reviews. Entries
   are permanent and hash-chained; mistakes get a correction.
 - **Research panels.** Read-only views of the research engine (attest-engine): ideas, labels,
   the rule behind each check and when it was registered, evidence, feeds, and a ledger check
   done here. The terminal works fully without the engine. See `docs/ENGINE-CONTRACT.md`.
-- **Keyboard first.** Type a ticker anywhere, `1` to `8` switch views, `?` lists the keys.
+- **Keyboard first.** Type a ticker anywhere, `1` to `9` switch views, `?` lists the keys.
+  In the command bar, `save NAME` keeps the current screen as a layout and
+  `alert AAPL above 200` adds an alert.
 - English and Spanish (Argentine number formats), light and dark, and a read-only phone layout.
 
 ## What it does not claim
